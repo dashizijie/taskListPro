@@ -15,19 +15,59 @@ export const SYNC_ACTIONS = [
 
 export type SyncAction = (typeof SYNC_ACTIONS)[number];
 
-export interface SyncEnvelope {
+export interface BaseSyncEnvelope {
   channel: SyncChannel;
   action: SyncAction;
   workspaceId: string;
   entityType: "task";
   entityId: string;
   createdAt: string;
+}
+
+export interface UpsertMessage extends BaseSyncEnvelope {
+  action: "upsert";
   payload: TaskRecord;
 }
 
-export interface UpsertMessage extends Omit<SyncEnvelope, "action"> {
-  action: "upsert";
+export interface SnapshotMessage extends BaseSyncEnvelope {
+  action: "snapshot";
+  payload: null;
 }
+
+export interface DeleteMessage extends BaseSyncEnvelope {
+  action: "delete";
+  payload: null;
+}
+
+export interface ReorderMessage extends BaseSyncEnvelope {
+  action: "reorder";
+  payload: {
+    orderedIds: string[];
+  };
+}
+
+export interface PresenceMessage extends BaseSyncEnvelope {
+  action: "presence";
+  payload: {
+    assigneeId: string | null;
+  };
+}
+
+export interface AssignmentMessage extends BaseSyncEnvelope {
+  action: "assignment";
+  payload: {
+    assigneeId: string | null;
+    assigneeName: string | null;
+  };
+}
+
+export type SyncEnvelope =
+  | UpsertMessage
+  | SnapshotMessage
+  | DeleteMessage
+  | ReorderMessage
+  | PresenceMessage
+  | AssignmentMessage;
 
 export interface SnapshotResponse {
   workspaceId: string;

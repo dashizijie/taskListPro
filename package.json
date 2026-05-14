@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@10.20.0",
   "scripts": {
-    "dev:cloud": "corepack pnpm --filter @tasklist/cloud dev",
+    "dev:cloud": "corepack pnpm --parallel --filter @tasklist/core --filter @tasklist/sync --filter @tasklist/cloud dev",
     "build:cloud": "corepack pnpm --filter @tasklist/cloud... build",
     "test:cloud": "corepack pnpm --filter @tasklist/cloud test",
     "typecheck": "corepack pnpm -r typecheck",

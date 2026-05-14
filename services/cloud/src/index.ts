@@ -114,14 +114,14 @@ export function buildServer() {
                         enum: [...TASK_STATUSES]
                       },
                       pinned: { type: "boolean" },
-                      sortIndex: { type: "number" },
+                      sortIndex: { type: "integer", minimum: 0 },
                       assigneeId: { type: ["string", "null"] },
                       assigneeName: { type: ["string", "null"] },
                       versionId: { type: ["string", "null"] },
                       versionName: { type: ["string", "null"] },
-                      attachmentCount: { type: "number" },
+                      attachmentCount: { type: "integer", minimum: 0 },
                       hasAlert: { type: "boolean" },
-                      updatedAt: { type: "string" }
+                      updatedAt: { type: "string", format: "date-time" }
                     }
                   }
                 }

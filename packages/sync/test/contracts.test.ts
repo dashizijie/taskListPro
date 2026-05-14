@@ -4,6 +4,7 @@ import { type TaskRecord } from "@tasklist/core";
 import {
   createSnapshotResponse,
   type SnapshotResponse,
+  type SyncEnvelope,
   type UpsertMessage,
   type UpsertRequest,
   type UpsertResponse
@@ -62,6 +63,25 @@ describe("createSnapshotResponse", () => {
     expect(response).toEqual({
       accepted: ["task-1"],
       cursor: "cursor-3"
+    });
+  });
+
+  it("supports non-upsert sync envelopes without forcing a full task payload", () => {
+    const message: SyncEnvelope = {
+      channel: "lan",
+      action: "presence",
+      workspaceId: "ws-1",
+      entityType: "task",
+      entityId: "presence-user-1",
+      createdAt: "2026-05-14T10:00:00.000Z",
+      payload: {
+        assigneeId: "user-1"
+      }
+    };
+
+    expect(message.action).toBe("presence");
+    expect(message.payload).toEqual({
+      assigneeId: "user-1"
     });
   });
 });

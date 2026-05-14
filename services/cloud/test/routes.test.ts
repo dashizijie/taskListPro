@@ -308,4 +308,86 @@ describe("cloud routes", () => {
       tasks: []
     });
   });
+
+  it("rejects invalid updatedAt values", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            payload: {
+              ...validMessage.payload,
+              updatedAt: "not-a-datetime"
+            }
+          }
+        ]
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("rejects negative sortIndex values", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            payload: {
+              ...validMessage.payload,
+              sortIndex: -1
+            }
+          }
+        ]
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("rejects fractional or negative attachmentCount values", async () => {
+    const fractionalResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            payload: {
+              ...validMessage.payload,
+              attachmentCount: 1.5
+            }
+          }
+        ]
+      }
+    });
+
+    expect(fractionalResponse.statusCode).toBe(400);
+
+    const negativeResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            payload: {
+              ...validMessage.payload,
+              attachmentCount: -1
+            }
+          }
+        ]
+      }
+    });
+
+    expect(negativeResponse.statusCode).toBe(400);
+  });
 });
