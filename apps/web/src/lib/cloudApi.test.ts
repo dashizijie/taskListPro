@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchWorkspaceSnapshot } from "./cloudApi";
+import { fetchWorkspaceSnapshot, pushTaskUpsert } from "./cloudApi";
 
 describe("fetchWorkspaceSnapshot", () => {
   afterEach(() => {
@@ -47,5 +47,91 @@ describe("fetchWorkspaceSnapshot", () => {
     await expect(
       fetchWorkspaceSnapshot("https://cloud.example/base/", "ws-1")
     ).resolves.toEqual(snapshot);
+  });
+
+  it("uses the default base url when one is not provided", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        workspaceId: "ws-1",
+        cursor: "ws-1:1",
+        tasks: []
+      })
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    await fetchWorkspaceSnapshot(undefined, "ws-1");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8787/api/v1/sync/snapshot/ws-1",
+      expect.objectContaining({
+        headers: {
+          accept: "application/json"
+        }
+      })
+    );
+  });
+});
+
+describe("pushTaskUpsert", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("posts the upsert envelope collection to the cloud api", async () => {
+    const responseBody = {
+      accepted: ["task-1"],
+      cursor: "ws-1:2"
+    };
+    const message = {
+      channel: "cloud" as const,
+      action: "upsert" as const,
+      workspaceId: "ws-1",
+      entityType: "task" as const,
+      entityId: "task-1",
+      createdAt: "2026-05-14T00:00:00.000Z",
+      payload: {
+        id: "task-1",
+        workspaceId: "ws-1",
+        title: "Ship helper contract fix",
+        priority: "A" as const,
+        status: "doing" as const,
+        pinned: false,
+        sortIndex: 10,
+        assigneeId: null,
+        assigneeName: null,
+        versionId: null,
+        versionName: null,
+        attachmentCount: 0,
+        hasAlert: false,
+        updatedAt: "2026-05-14T00:00:00.000Z"
+      }
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => responseBody
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      pushTaskUpsert("https://cloud.example/base/", message.payload, [message])
+    ).resolves.toEqual(responseBody);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://cloud.example/api/v1/sync/upsert",
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          workspaceId: "ws-1",
+          messages: [message]
+        })
+      })
+    );
   });
 });

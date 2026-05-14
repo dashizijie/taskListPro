@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  readWorkspacePrefs,
-  writeWorkspacePrefs,
-  type WorkspacePrefs
+  loadWorkbenchPrefs,
+  saveWorkbenchPrefs,
+  type WorkbenchPrefs
 } from "./workspacePrefs";
 
 describe("workspacePrefs", () => {
@@ -12,14 +12,14 @@ describe("workspacePrefs", () => {
   });
 
   it("round-trips workspace preferences through localStorage", () => {
-    const prefs: WorkspacePrefs = {
+    const prefs: WorkbenchPrefs = {
       onlyMine: true,
       search: "sync",
       versionId: "v2"
     };
 
-    writeWorkspacePrefs("ws-1", prefs);
+    saveWorkbenchPrefs("ws-1", prefs);
 
-    expect(readWorkspacePrefs("ws-1")).toEqual(prefs);
+    expect(loadWorkbenchPrefs("ws-1")).toEqual(prefs);
   });
 });

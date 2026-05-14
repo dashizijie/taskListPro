@@ -1,10 +1,12 @@
-export interface WorkspacePrefs {
+export interface WorkbenchPrefs {
   onlyMine: boolean;
   search: string;
   versionId: string | null;
 }
 
-export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
+export type WorkspacePrefs = WorkbenchPrefs;
+
+export const DEFAULT_WORKSPACE_PREFS: WorkbenchPrefs = {
   onlyMine: false,
   search: "",
   versionId: null
@@ -12,7 +14,7 @@ export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
 
 const STORAGE_PREFIX = "tasklist.web.workspacePrefs";
 
-export function readWorkspacePrefs(workspaceId: string): WorkspacePrefs {
+export function loadWorkbenchPrefs(workspaceId: string): WorkbenchPrefs {
   const rawValue = localStorage.getItem(getStorageKey(workspaceId));
 
   if (!rawValue) {
@@ -20,7 +22,7 @@ export function readWorkspacePrefs(workspaceId: string): WorkspacePrefs {
   }
 
   try {
-    const parsed = JSON.parse(rawValue) as Partial<WorkspacePrefs>;
+    const parsed = JSON.parse(rawValue) as Partial<WorkbenchPrefs>;
 
     return {
       onlyMine: parsed.onlyMine ?? DEFAULT_WORKSPACE_PREFS.onlyMine,
@@ -35,12 +37,16 @@ export function readWorkspacePrefs(workspaceId: string): WorkspacePrefs {
   }
 }
 
-export function writeWorkspacePrefs(
+export function saveWorkbenchPrefs(
   workspaceId: string,
-  prefs: WorkspacePrefs
+  prefs: WorkbenchPrefs
 ): void {
   localStorage.setItem(getStorageKey(workspaceId), JSON.stringify(prefs));
 }
+
+export const readWorkspacePrefs = loadWorkbenchPrefs;
+
+export const writeWorkspacePrefs = saveWorkbenchPrefs;
 
 function getStorageKey(workspaceId: string): string {
   return `${STORAGE_PREFIX}:${workspaceId}`;
