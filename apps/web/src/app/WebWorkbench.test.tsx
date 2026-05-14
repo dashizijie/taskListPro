@@ -60,6 +60,16 @@ describe("WebWorkbench", () => {
       screen.getByRole("searchbox", { name: "Search tasks" })
     ).toBeInTheDocument();
     expect(
+      screen.getByRole("radiogroup", { name: "Quick filters" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /All tasks/i })
+    ).toBeInTheDocument();
+    const versionsRegion = screen.getByRole("region", { name: "Versions" });
+    expect(
+      within(versionsRegion).getByText("All versions")
+    ).toBeInTheDocument();
+    expect(
       screen.getByRole("complementary", { name: "Task filters" })
     ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Task list" })).toBeInTheDocument();
@@ -70,6 +80,7 @@ describe("WebWorkbench", () => {
     expect(
       await screen.findByRole("heading", { name: "Review browser filters" })
     ).toBeInTheDocument();
+    expect(await within(versionsRegion).findByText("Launch Board")).toBeInTheDocument();
   });
 
   it("is rendered by App", () => {
