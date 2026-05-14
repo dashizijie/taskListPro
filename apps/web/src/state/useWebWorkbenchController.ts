@@ -97,17 +97,13 @@ function buildVersionOptions(tasks: TaskRecord[]): VersionOption[] {
 }
 
 export function useWebWorkbenchController() {
+  const initialPrefs = loadWorkbenchPrefs(DEFAULT_WORKSPACE_ID);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
-  const [onlyMine, setOnlyMine] = useState(
-    () => loadWorkbenchPrefs(DEFAULT_WORKSPACE_ID).onlyMine
-  );
-  const [search, setSearch] = useState(
-    () => loadWorkbenchPrefs(DEFAULT_WORKSPACE_ID).search
-  );
-  const [versionId, setVersionId] = useState<string | null>(
-    () => loadWorkbenchPrefs(DEFAULT_WORKSPACE_ID).versionId
-  );
+  const [onlyMine, setOnlyMine] = useState(initialPrefs.onlyMine);
+  const [search, setSearch] = useState(initialPrefs.search);
+  const [versionId, setVersionId] = useState<string | null>(initialPrefs.versionId);
   const [quickFilter, setQuickFilter] = useState<QuickFilterId>("all");
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("syncing");
   const [syncMessage, setSyncMessage] = useState("Loading browser snapshot");
 
@@ -169,16 +165,40 @@ export function useWebWorkbenchController() {
     return applyQuickFilter(browserFilteredTasks, quickFilter);
   }, [browserFilteredTasks, quickFilter]);
 
+  useEffect(() => {
+    if (filteredTasks.length === 0) {
+      setSelectedTaskId(null);
+      return;
+    }
+
+    setSelectedTaskId((currentSelectedTaskId) => {
+      if (
+        currentSelectedTaskId &&
+        filteredTasks.some((task) => task.id === currentSelectedTaskId)
+      ) {
+        return currentSelectedTaskId;
+      }
+
+      return filteredTasks[0]?.id ?? null;
+    });
+  }, [filteredTasks]);
+
   const quickFilters = useMemo(
     () => buildQuickFilters(browserFilteredTasks),
     [browserFilteredTasks]
   );
   const versionOptions = useMemo(() => buildVersionOptions(tasks), [tasks]);
+  const selectedTask = useMemo(
+    () => filteredTasks.find((task) => task.id === selectedTaskId) ?? null,
+    [filteredTasks, selectedTaskId]
+  );
 
   return {
     workspaceId: DEFAULT_WORKSPACE_ID,
     currentAssigneeId: DEFAULT_ASSIGNEE_ID,
     tasks: filteredTasks,
+    selectedTaskId,
+    selectedTask,
     taskCount: filteredTasks.length,
     totalTaskCount: tasks.length,
     onlyMine,
@@ -192,6 +212,7 @@ export function useWebWorkbenchController() {
     setOnlyMine,
     setSearch,
     setVersionId,
-    setQuickFilter
+    setQuickFilter,
+    setSelectedTaskId
   };
 }

@@ -71,10 +71,10 @@ describe("WebWorkbench", () => {
       screen.getByRole("searchbox", { name: "Search tasks" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("radiogroup", { name: "Quick filters" })
+      screen.getByRole("group", { name: "Quick filters" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("radio", { name: /All tasks/i })
+      screen.getByRole("button", { name: /All tasks/i })
     ).toBeInTheDocument();
     const versionsRegion = screen.getByRole("region", { name: "Versions" });
     expect(
@@ -146,7 +146,9 @@ describe("WebWorkbench", () => {
       screen.getByRole("heading", { name: "Ops review cleanup" })
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("radio", { name: /Pinned/i }));
+    const quickFilters = screen.getByRole("group", { name: "Quick filters" });
+
+    fireEvent.click(within(quickFilters).getByRole("button", { name: /Pinned/i }));
 
     await waitFor(() => {
       expect(
@@ -157,7 +159,7 @@ describe("WebWorkbench", () => {
       ).not.toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("radio", { name: /All tasks/i }));
+    fireEvent.click(within(quickFilters).getByRole("button", { name: /All tasks/i }));
 
     await waitFor(() => {
       expect(
@@ -239,5 +241,70 @@ describe("WebWorkbench", () => {
         }
       )
     ).toHaveLength(1);
+  });
+
+  it("selects a task and preserves the empty detail rail copy", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        workspaceId: "ws-web",
+        cursor: "cursor-3",
+        tasks: [
+          {
+            id: "task-1",
+            workspaceId: "ws-web",
+            title: "Review browser filters",
+            priority: "A",
+            status: "doing",
+            pinned: true,
+            sortIndex: 10,
+            assigneeId: "user-1",
+            assigneeName: "Alex",
+            versionId: "v1",
+            versionName: "Launch Board",
+            attachmentCount: 2,
+            hasAlert: false,
+            updatedAt: "2026-05-14T08:00:00.000Z"
+          },
+          {
+            id: "task-2",
+            workspaceId: "ws-web",
+            title: "Ops review cleanup",
+            priority: "B",
+            status: "todo",
+            pinned: false,
+            sortIndex: 20,
+            assigneeId: "user-2",
+            assigneeName: "Mina",
+            versionId: "v2",
+            versionName: "Ops Review",
+            attachmentCount: 0,
+            hasAlert: false,
+            updatedAt: "2026-05-13T08:00:00.000Z"
+          }
+        ]
+      })
+    });
+
+    render(<WebWorkbench />);
+
+    const firstTask = await screen.findByRole("button", {
+      name: /Review browser filters/i
+    });
+    const secondTask = screen.getByRole("button", { name: /Ops review cleanup/i });
+
+    await waitFor(() => {
+      expect(firstTask).toHaveAttribute("aria-pressed", "true");
+      expect(secondTask).toHaveAttribute("aria-pressed", "false");
+    });
+
+    fireEvent.click(secondTask);
+
+    await waitFor(() => {
+      expect(firstTask).toHaveAttribute("aria-pressed", "false");
+      expect(secondTask).toHaveAttribute("aria-pressed", "true");
+    });
+
+    expect(screen.getByText("Select a task to inspect its latest browser-ready summary.")).toBeInTheDocument();
   });
 });

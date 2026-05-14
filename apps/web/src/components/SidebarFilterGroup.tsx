@@ -22,13 +22,16 @@ export function SidebarFilterGroup({
         </h2>
       </div>
 
-      <div className="filter-group" role="radiogroup" aria-label="Quick filters">
+      <div
+        className="filter-group"
+        role="group"
+        aria-labelledby="quick-filters-heading"
+      >
         {filters.map((filter) => (
           <button
             key={filter.id}
             type="button"
-            role="radio"
-            aria-checked={filter.id === activeFilter}
+            aria-pressed={filter.id === activeFilter}
             className={`filter-chip ${
               filter.id === activeFilter ? "filter-chip--active" : ""
             }`}
@@ -42,4 +45,3 @@ export function SidebarFilterGroup({
     </section>
   );
 }
-

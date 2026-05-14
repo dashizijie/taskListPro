@@ -19,27 +19,27 @@ export function SidebarVersionList({
         </h2>
       </div>
 
-      <div className="version-list" role="list">
+      <ul className="version-list">
         {options.map((option) => {
           const isActive = option.id === selectedVersionId;
 
           return (
-            <button
-              key={option.id ?? "all-versions"}
-              type="button"
-              role="listitem"
-              className={`version-list__item ${
-                isActive ? "version-list__item--active" : ""
-              }`}
-              onClick={() => onChange(option.id)}
-            >
-              <span>{option.label}</span>
-              <span className="version-list__count">{option.count}</span>
-            </button>
+            <li key={option.id ?? "all-versions"}>
+              <button
+                type="button"
+                aria-pressed={isActive}
+                className={`version-list__item ${
+                  isActive ? "version-list__item--active" : ""
+                }`}
+                onClick={() => onChange(option.id)}
+              >
+                <span>{option.label}</span>
+                <span className="version-list__count">{option.count}</span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 }
-

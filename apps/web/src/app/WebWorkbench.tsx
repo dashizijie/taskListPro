@@ -37,7 +37,11 @@ export function WebWorkbench() {
             totalTaskCount={controller.totalTaskCount}
             quickFilter={controller.quickFilter}
           />
-          <TaskList tasks={controller.tasks} />
+          <TaskList
+            tasks={controller.tasks}
+            selectedTaskId={controller.selectedTaskId}
+            onSelectTask={controller.setSelectedTaskId}
+          />
         </section>
 
         <EmptyDetailState />

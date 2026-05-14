@@ -2,12 +2,19 @@ import type { TaskRecord } from "@tasklist/core";
 
 interface TaskRowProps {
   task: TaskRecord;
+  isSelected: boolean;
+  onSelect: () => void;
 }
 
-export function TaskRow({ task }: TaskRowProps) {
+export function TaskRow({ task, isSelected, onSelect }: TaskRowProps) {
   return (
-    <article className="task-row">
-      <div className="task-row__main">
+    <button
+      type="button"
+      className={`task-row ${isSelected ? "task-row--selected" : ""}`}
+      aria-pressed={isSelected}
+      onClick={onSelect}
+    >
+      <article className="task-row__main">
         <div className="task-row__badges">
           <span className="task-row__priority">Priority {task.priority}</span>
           <span className="task-row__status">{task.status}</span>
@@ -21,8 +28,7 @@ export function TaskRow({ task }: TaskRowProps) {
           {task.assigneeName ?? "Unassigned"} · {task.versionName ?? "No version"} ·{" "}
           {task.attachmentCount} attachments
         </p>
-      </div>
-    </article>
+      </article>
+    </button>
   );
 }
-
