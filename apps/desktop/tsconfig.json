@@ -9,7 +9,8 @@
     "allowSyntheticDefaultImports": true,
     "noEmit": true,
     "paths": {
-      "@tasklist/core": ["../../packages/core/src/index.ts"]
+      "@tasklist/core": ["../../packages/core/src/index.ts"],
+      "@tasklist/sync": ["../../packages/sync/src/index.ts"]
     },
     "types": ["vitest/globals"]
   },

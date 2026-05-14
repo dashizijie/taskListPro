@@ -6,7 +6,8 @@ import { defineConfig } from "vite";
 export default defineConfig({
   resolve: {
     alias: {
-      "@tasklist/core": path.resolve(__dirname, "../../packages/core/src/index.ts")
+      "@tasklist/core": path.resolve(__dirname, "../../packages/core/src/index.ts"),
+      "@tasklist/sync": path.resolve(__dirname, "../../packages/sync/src/index.ts")
     }
   },
   plugins: [react()],
