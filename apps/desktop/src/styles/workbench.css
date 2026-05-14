@@ -33,6 +33,10 @@
   color: var(--dt-text-main);
 }
 
+.status-corner-wrap {
+  position: relative;
+}
+
 .status-corner {
   display: grid;
   gap: 6px;
@@ -75,6 +79,52 @@
   height: 8px;
   border-radius: 999px;
   background: var(--dt-accent-success);
+}
+
+.status-corner--warning .status-corner__dot {
+  background: var(--dt-accent-warning);
+}
+
+.status-corner--error .status-corner__dot {
+  background: var(--dt-accent-danger);
+}
+
+.status-hover-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 4;
+  min-width: 240px;
+  padding: 10px 12px;
+  border: 1px solid var(--dt-border-strong);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent),
+    var(--dt-bg-panel-strong);
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.35),
+    var(--dt-shadow-panel);
+}
+
+.status-hover-card__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-top: 1px solid var(--dt-border-soft);
+  color: var(--dt-text-soft);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.status-hover-card__row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.status-hover-card__row strong {
+  color: var(--dt-text-main);
+  font-size: 0.82rem;
 }
 
 .quick-entry {

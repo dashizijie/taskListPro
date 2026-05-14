@@ -1,4 +1,4 @@
-import { useMemo, useReducer } from "react";
+import { useEffect, useMemo, useReducer, useRef } from "react";
 
 import { QuickEntryBar } from "../components/QuickEntryBar";
 import { StatusCorner } from "../components/StatusCorner";
@@ -17,6 +17,33 @@ export function AppShell() {
     workbenchReducer,
     initialWorkbenchState
   );
+  const quickEntryRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      const target = event.target;
+      const isInputTarget =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable);
+
+      if (isInputTarget) {
+        return;
+      }
+
+      if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        quickEntryRef.current?.focus();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   const visibleTasks = useMemo(() => {
     return state.tasks.filter((task) => {
       const matchesMine = !state.onlyMine || task.assigneeName === "Me";
@@ -39,8 +66,10 @@ export function AppShell() {
           workspaceName={state.workspaceName}
           channel={state.channel}
           health={state.health}
+          syncLabel={state.syncLabel}
         />
         <QuickEntryBar
+          ref={quickEntryRef}
           value={state.draftTitle}
           onChange={(value) => dispatch({ type: "draft/setTitle", value })}
           onSubmit={() => {
