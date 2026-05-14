@@ -1,6 +1,10 @@
-export type TaskPriority = "S" | "A" | "B" | "C";
+export const TASK_PRIORITIES = ["S", "A", "B", "C"] as const;
 
-export type TaskStatus = "todo" | "doing" | "done" | "accepted";
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export const TASK_STATUSES = ["todo", "doing", "done", "accepted"] as const;
+
+export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 export interface TaskRecord {
   id: string;

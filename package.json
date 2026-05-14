@@ -6,6 +6,7 @@
     "dev:cloud": "corepack pnpm --filter @tasklist/cloud dev",
     "build:cloud": "corepack pnpm --filter @tasklist/cloud... build",
     "test:cloud": "corepack pnpm --filter @tasklist/cloud test",
+    "typecheck": "corepack pnpm -r typecheck",
     "test": "corepack pnpm -r test",
     "build": "corepack pnpm -r build"
   }

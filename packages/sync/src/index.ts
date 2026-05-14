@@ -1,14 +1,19 @@
 import type { TaskRecord } from "@tasklist/core";
 
-export type SyncChannel = "local" | "lan" | "cloud";
+export const SYNC_CHANNELS = ["local", "lan", "cloud"] as const;
 
-export type SyncAction =
-  | "snapshot"
-  | "upsert"
-  | "delete"
-  | "reorder"
-  | "presence"
-  | "assignment";
+export type SyncChannel = (typeof SYNC_CHANNELS)[number];
+
+export const SYNC_ACTIONS = [
+  "snapshot",
+  "upsert",
+  "delete",
+  "reorder",
+  "presence",
+  "assignment"
+] as const;
+
+export type SyncAction = (typeof SYNC_ACTIONS)[number];
 
 export interface SyncEnvelope {
   channel: SyncChannel;

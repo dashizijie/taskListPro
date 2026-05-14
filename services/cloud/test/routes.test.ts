@@ -3,6 +3,31 @@ import type { FastifyInstance } from "fastify";
 
 import { buildServer } from "../src/index.js";
 
+const validMessage = {
+  channel: "cloud",
+  action: "upsert",
+  workspaceId: "ws-1",
+  entityType: "task",
+  entityId: "task-1",
+  createdAt: "2026-05-14T10:00:00.000Z",
+  payload: {
+    id: "task-1",
+    workspaceId: "ws-1",
+    title: "Sync this task",
+    priority: "B",
+    status: "doing",
+    pinned: false,
+    sortIndex: 10,
+    assigneeId: "user-1",
+    assigneeName: "Alex",
+    versionId: "v1",
+    versionName: "Launch",
+    attachmentCount: 1,
+    hasAlert: false,
+    updatedAt: "2026-05-14T10:00:00.000Z"
+  }
+} as const;
+
 describe("cloud routes", () => {
   let app: FastifyInstance;
 
@@ -30,32 +55,7 @@ describe("cloud routes", () => {
       url: "/api/v1/sync/upsert",
       payload: {
         workspaceId: "ws-1",
-        messages: [
-          {
-            channel: "cloud",
-            action: "upsert",
-            workspaceId: "ws-1",
-            entityType: "task",
-            entityId: "task-1",
-            createdAt: "2026-05-14T10:00:00.000Z",
-            payload: {
-              id: "task-1",
-              workspaceId: "ws-1",
-              title: "Sync this task",
-              priority: "B",
-              status: "doing",
-              pinned: false,
-              sortIndex: 10,
-              assigneeId: "user-1",
-              assigneeName: "Alex",
-              versionId: "v1",
-              versionName: "Launch",
-              attachmentCount: 1,
-              hasAlert: false,
-              updatedAt: "2026-05-14T10:00:00.000Z"
-            }
-          }
-        ]
+        messages: [validMessage]
       }
     });
 
@@ -117,6 +117,60 @@ describe("cloud routes", () => {
               status: "todo",
               updatedAt: "2026-05-14T10:00:00.000Z"
             }
+          }
+        ]
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("rejects mismatched workspace ids between request, message, and payload", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            workspaceId: "ws-2"
+          }
+        ]
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("rejects mismatched entity ids between message and payload", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            entityId: "task-2"
+          }
+        ]
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("rejects non-upsert sync actions on the upsert route", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            action: "delete"
           }
         ]
       }

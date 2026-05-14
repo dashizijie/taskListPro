@@ -1,9 +1,15 @@
 import Fastify from "fastify";
-import type { TaskRecord } from "@tasklist/core";
 import {
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  type TaskRecord
+} from "@tasklist/core";
+import {
+  SYNC_CHANNELS,
   createSnapshotResponse,
   type SnapshotResponse,
   type SyncEnvelope,
+  type SyncAction,
   type UpsertRequest,
   type UpsertResponse
 } from "@tasklist/sync";
@@ -59,18 +65,11 @@ export function buildServer() {
                 properties: {
                   channel: {
                     type: "string",
-                    enum: ["local", "lan", "cloud"]
+                    enum: [...SYNC_CHANNELS]
                   },
                   action: {
                     type: "string",
-                    enum: [
-                      "snapshot",
-                      "upsert",
-                      "delete",
-                      "reorder",
-                      "presence",
-                      "assignment"
-                    ]
+                    enum: ["upsert"]
                   },
                   workspaceId: { type: "string" },
                   entityType: {
@@ -101,10 +100,10 @@ export function buildServer() {
                       id: { type: "string" },
                       workspaceId: { type: "string" },
                       title: { type: "string" },
-                      priority: { type: "string", enum: ["S", "A", "B", "C"] },
+                      priority: { type: "string", enum: [...TASK_PRIORITIES] },
                       status: {
                         type: "string",
-                        enum: ["todo", "doing", "done", "accepted"]
+                        enum: [...TASK_STATUSES]
                       },
                       pinned: { type: "boolean" },
                       sortIndex: { type: "number" },
@@ -130,6 +129,15 @@ export function buildServer() {
       const accepted: string[] = [];
 
       for (const message of request.body.messages as SyncEnvelope[]) {
+        if (!isConsistentUpsertMessage(request.body.workspaceId, message)) {
+          reply.code(400);
+
+          return {
+            accepted: [],
+            cursor: formatCursor(request.body.workspaceId, cursors.get(request.body.workspaceId) ?? 0)
+          };
+        }
+
         workspaceTasks.set(message.payload.id, message.payload);
         accepted.push(message.entityId || message.payload.id);
       }
@@ -152,6 +160,22 @@ export function buildServer() {
 
 function formatCursor(workspaceId: string, value: number): string {
   return `${workspaceId}:${value}`;
+}
+
+function isConsistentUpsertMessage(
+  requestWorkspaceId: string,
+  message: SyncEnvelope
+): boolean {
+  return (
+    isUpsertAction(message.action) &&
+    requestWorkspaceId === message.workspaceId &&
+    requestWorkspaceId === message.payload.workspaceId &&
+    message.entityId === message.payload.id
+  );
+}
+
+function isUpsertAction(action: SyncAction): action is "upsert" {
+  return action === "upsert";
 }
 
 const isMainModule = process.argv[1]
