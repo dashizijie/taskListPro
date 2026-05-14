@@ -1,0 +1,22 @@
+:root {
+  color-scheme: light;
+  --wb-bg: #ece5db;
+  --wb-bg-strong: #dfd2c3;
+  --wb-surface: rgba(255, 250, 244, 0.84);
+  --wb-surface-strong: rgba(245, 236, 226, 0.94);
+  --wb-surface-ink: rgba(92, 72, 52, 0.06);
+  --wb-line: rgba(92, 72, 52, 0.17);
+  --wb-line-strong: rgba(92, 72, 52, 0.28);
+  --wb-text: #2f241b;
+  --wb-muted: #766453;
+  --wb-accent: #3f5f63;
+  --wb-accent-soft: rgba(63, 95, 99, 0.12);
+  --wb-alert: #9c5a3c;
+  --wb-shadow: 0 24px 60px rgba(75, 56, 36, 0.12);
+  --wb-shadow-soft: 0 12px 28px rgba(75, 56, 36, 0.08);
+  --wb-radius-xl: 26px;
+  --wb-radius-lg: 20px;
+  --wb-radius-md: 14px;
+  --wb-radius-sm: 10px;
+}
+
