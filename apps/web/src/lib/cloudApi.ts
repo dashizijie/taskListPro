@@ -1,13 +1,9 @@
-export interface WorkspaceSnapshot {
-  workspaceId: string;
-  cursor: string;
-  tasks: unknown[];
-}
+import type { SnapshotResponse } from "@tasklist/sync";
 
 export async function fetchWorkspaceSnapshot(
   baseUrl: string,
   workspaceId: string
-): Promise<WorkspaceSnapshot> {
+): Promise<SnapshotResponse> {
   const normalizedBaseUrl = new URL(baseUrl);
   normalizedBaseUrl.pathname = "/";
   const requestUrl = new URL(
@@ -25,5 +21,5 @@ export async function fetchWorkspaceSnapshot(
     throw new Error(`Request failed for ${workspaceId}`);
   }
 
-  return (await response.json()) as WorkspaceSnapshot;
+  return (await response.json()) as SnapshotResponse;
 }

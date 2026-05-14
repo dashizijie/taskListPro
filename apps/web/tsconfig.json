@@ -1,11 +1,16 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "baseUrl": ".",
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "target": "ES2022",
     "jsx": "react-jsx",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@tasklist/core": ["../../packages/core/src/index.ts"],
+      "@tasklist/sync": ["../../packages/sync/src/index.ts"]
+    },
     "types": ["vite/client", "vitest/globals"],
     "noEmit": true,
     "declaration": false,

@@ -30,4 +30,22 @@ describe("fetchWorkspaceSnapshot", () => {
       })
     );
   });
+
+  it("returns the shared snapshot response shape", async () => {
+    const snapshot = {
+      workspaceId: "ws-1",
+      cursor: "ws-1:1",
+      tasks: []
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => snapshot
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchWorkspaceSnapshot("https://cloud.example/base/", "ws-1")
+    ).resolves.toEqual(snapshot);
+  });
 });
