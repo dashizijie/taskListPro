@@ -29,19 +29,21 @@ describe("cloud routes", () => {
       method: "POST",
       url: "/api/v1/sync/upsert",
       payload: {
-        transport: {
-          kind: "http",
-          version: 1
-        },
-        payload: {
-          workspaceId: "ws-1",
-          tasks: [
-            {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            channel: "cloud",
+            action: "upsert",
+            workspaceId: "ws-1",
+            entityType: "task",
+            entityId: "task-1",
+            createdAt: "2026-05-14T10:00:00.000Z",
+            payload: {
               id: "task-1",
               workspaceId: "ws-1",
               title: "Sync this task",
-              priority: "medium",
-              status: "todo",
+              priority: "B",
+              status: "doing",
               pinned: false,
               sortIndex: 10,
               assigneeId: "user-1",
@@ -52,21 +54,15 @@ describe("cloud routes", () => {
               hasAlert: false,
               updatedAt: "2026-05-14T10:00:00.000Z"
             }
-          ]
-        }
+          }
+        ]
       }
     });
 
-    expect(upsertResponse.statusCode).toBe(202);
+    expect(upsertResponse.statusCode).toBe(200);
     expect(upsertResponse.json()).toEqual({
-      transport: {
-        kind: "http",
-        version: 1
-      },
-      result: {
-        accepted: 1,
-        workspaceId: "ws-1"
-      }
+      accepted: ["task-1"],
+      cursor: "ws-1:1"
     });
 
     const snapshotResponse = await app.inject({
@@ -76,32 +72,26 @@ describe("cloud routes", () => {
 
     expect(snapshotResponse.statusCode).toBe(200);
     expect(snapshotResponse.json()).toEqual({
-      transport: {
-        kind: "http",
-        version: 1
-      },
-      snapshot: {
-        workspaceId: "ws-1",
-        tasks: [
-          {
-            id: "task-1",
-            workspaceId: "ws-1",
-            title: "Sync this task",
-            priority: "medium",
-            status: "todo",
-            pinned: false,
-            sortIndex: 10,
-            assigneeId: "user-1",
-            assigneeName: "Alex",
-            versionId: "v1",
-            versionName: "Launch",
-            attachmentCount: 1,
-            hasAlert: false,
-            updatedAt: "2026-05-14T10:00:00.000Z"
-          }
-        ],
-        serverTime: "2026-05-14T10:00:00.000Z"
-      }
+      workspaceId: "ws-1",
+      cursor: "ws-1:1",
+      tasks: [
+        {
+          id: "task-1",
+          workspaceId: "ws-1",
+          title: "Sync this task",
+          priority: "B",
+          status: "doing",
+          pinned: false,
+          sortIndex: 10,
+          assigneeId: "user-1",
+          assigneeName: "Alex",
+          versionId: "v1",
+          versionName: "Launch",
+          attachmentCount: 1,
+          hasAlert: false,
+          updatedAt: "2026-05-14T10:00:00.000Z"
+        }
+      ]
     });
   });
 
@@ -110,23 +100,25 @@ describe("cloud routes", () => {
       method: "POST",
       url: "/api/v1/sync/upsert",
       payload: {
-        transport: {
-          kind: "http",
-          version: 1
-        },
-        payload: {
-          workspaceId: "ws-1",
-          tasks: [
-            {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            channel: "cloud",
+            action: "upsert",
+            workspaceId: "ws-1",
+            entityType: "task",
+            entityId: "task-1",
+            createdAt: "2026-05-14T10:00:00.000Z",
+            payload: {
               id: "task-1",
               workspaceId: "ws-1",
               title: "Incomplete task",
-              priority: "medium",
+              priority: "B",
               status: "todo",
               updatedAt: "2026-05-14T10:00:00.000Z"
             }
-          ]
-        }
+          }
+        ]
       }
     });
 

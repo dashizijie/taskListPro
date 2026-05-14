@@ -1,18 +1,20 @@
 import Fastify from "fastify";
-import type { TaskRecordUpsert } from "@tasklist/core";
+import type { TaskRecord } from "@tasklist/core";
 import {
-  createUpsertResponse,
   createSnapshotResponse,
-  type SyncSnapshotResponse,
-  type SyncUpsertRequest,
-  type SyncUpsertResponse
+  type SnapshotResponse,
+  type SyncEnvelope,
+  type UpsertRequest,
+  type UpsertResponse
 } from "@tasklist/sync";
 
-type TaskStore = Map<string, Map<string, TaskRecordUpsert>>;
+type TaskStore = Map<string, Map<string, TaskRecord>>;
+type CursorStore = Map<string, number>;
 
 export function buildServer() {
   const app = Fastify();
   const store: TaskStore = new Map();
+  const cursors: CursorStore = new Map();
 
   app.get("/health", async () => {
     return { ok: true };
@@ -20,38 +22,64 @@ export function buildServer() {
 
   app.get<{ Params: { workspaceId: string } }>(
     "/api/v1/sync/snapshot/:workspaceId",
-    async (request): Promise<SyncSnapshotResponse> => {
+    async (request): Promise<SnapshotResponse> => {
       const workspaceTasks = store.get(request.params.workspaceId);
       const tasks = workspaceTasks ? Array.from(workspaceTasks.values()) : [];
+      const cursor = formatCursor(
+        request.params.workspaceId,
+        cursors.get(request.params.workspaceId) ?? 0
+      );
 
-      return createSnapshotResponse(request.params.workspaceId, tasks);
+      return createSnapshotResponse(request.params.workspaceId, tasks, cursor);
     }
   );
 
-  app.post<{ Body: SyncUpsertRequest }>(
+  app.post<{ Body: UpsertRequest }>(
     "/api/v1/sync/upsert",
     {
       schema: {
         body: {
           type: "object",
-          required: ["transport", "payload"],
+          required: ["workspaceId", "messages"],
           properties: {
-            transport: {
-              type: "object",
-              required: ["kind", "version"],
-              properties: {
-                kind: { type: "string", const: "http" },
-                version: { type: "number" }
-              }
-            },
-            payload: {
-              type: "object",
-              required: ["workspaceId", "tasks"],
-              properties: {
-                workspaceId: { type: "string" },
-                tasks: {
-                  type: "array",
-                  items: {
+            workspaceId: { type: "string" },
+            messages: {
+              type: "array",
+              items: {
+                type: "object",
+                required: [
+                  "channel",
+                  "action",
+                  "workspaceId",
+                  "entityType",
+                  "entityId",
+                  "createdAt",
+                  "payload"
+                ],
+                properties: {
+                  channel: {
+                    type: "string",
+                    enum: ["local", "lan", "cloud"]
+                  },
+                  action: {
+                    type: "string",
+                    enum: [
+                      "snapshot",
+                      "upsert",
+                      "delete",
+                      "reorder",
+                      "presence",
+                      "assignment"
+                    ]
+                  },
+                  workspaceId: { type: "string" },
+                  entityType: {
+                    type: "string",
+                    const: "task"
+                  },
+                  entityId: { type: "string" },
+                  createdAt: { type: "string" },
+                  payload: {
                     type: "object",
                     required: [
                       "id",
@@ -73,14 +101,17 @@ export function buildServer() {
                       id: { type: "string" },
                       workspaceId: { type: "string" },
                       title: { type: "string" },
-                      priority: { type: "string" },
-                      status: { type: "string" },
+                      priority: { type: "string", enum: ["S", "A", "B", "C"] },
+                      status: {
+                        type: "string",
+                        enum: ["todo", "doing", "done", "accepted"]
+                      },
                       pinned: { type: "boolean" },
                       sortIndex: { type: "number" },
-                      assigneeId: { type: "string" },
-                      assigneeName: { type: "string" },
-                      versionId: { type: "string" },
-                      versionName: { type: "string" },
+                      assigneeId: { type: ["string", "null"] },
+                      assigneeName: { type: ["string", "null"] },
+                      versionId: { type: ["string", "null"] },
+                      versionName: { type: ["string", "null"] },
                       attachmentCount: { type: "number" },
                       hasAlert: { type: "boolean" },
                       updatedAt: { type: "string" }
@@ -93,26 +124,34 @@ export function buildServer() {
         }
       }
     },
-    async (request, reply): Promise<SyncUpsertResponse> => {
+    async (request, reply): Promise<UpsertResponse> => {
       const workspaceTasks =
-        store.get(request.body.payload.workspaceId) ?? new Map<string, TaskRecordUpsert>();
+        store.get(request.body.workspaceId) ?? new Map<string, TaskRecord>();
+      const accepted: string[] = [];
 
-      for (const task of request.body.payload.tasks) {
-        workspaceTasks.set(task.id, task);
+      for (const message of request.body.messages as SyncEnvelope[]) {
+        workspaceTasks.set(message.payload.id, message.payload);
+        accepted.push(message.entityId || message.payload.id);
       }
 
-      store.set(request.body.payload.workspaceId, workspaceTasks);
+      store.set(request.body.workspaceId, workspaceTasks);
+      const nextCursorValue = (cursors.get(request.body.workspaceId) ?? 0) + 1;
+      cursors.set(request.body.workspaceId, nextCursorValue);
 
-      reply.code(202);
+      reply.code(200);
 
-      return createUpsertResponse(
-        request.body.payload.workspaceId,
-        request.body.payload.tasks.length
-      );
+      return {
+        accepted,
+        cursor: formatCursor(request.body.workspaceId, nextCursorValue)
+      };
     }
   );
 
   return app;
+}
+
+function formatCursor(workspaceId: string, value: number): string {
+  return `${workspaceId}:${value}`;
 }
 
 const isMainModule = process.argv[1]

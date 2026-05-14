@@ -1,6 +1,6 @@
-export type TaskStatus = "todo" | "in_progress" | "done";
+export type TaskPriority = "S" | "A" | "B" | "C";
 
-export type TaskPriority = "low" | "medium" | "high";
+export type TaskStatus = "todo" | "doing" | "done" | "accepted";
 
 export interface TaskRecord {
   id: string;
@@ -10,10 +10,10 @@ export interface TaskRecord {
   status: TaskStatus;
   pinned: boolean;
   sortIndex: number;
-  assigneeId: string;
-  assigneeName: string;
-  versionId: string;
-  versionName: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  versionId: string | null;
+  versionName: string | null;
   attachmentCount: number;
   hasAlert: boolean;
   updatedAt: string;
@@ -22,22 +22,17 @@ export interface TaskRecord {
 export type TaskRecordUpsert = TaskRecord;
 
 export interface TaskFilter {
-  workspaceId?: string;
-  onlyMine?: boolean;
-  search?: string;
-  versionId?: string;
-  currentAssigneeId?: string;
+  onlyMine: boolean;
+  search: string;
+  versionId: string | null;
+  currentAssigneeId: string | null;
 }
 
 export function filterTasks(tasks: TaskRecord[], filter: TaskFilter): TaskRecord[] {
-  const normalizedSearch = filter.search?.trim().toLocaleLowerCase();
+  const normalizedSearch = filter.search.trim().toLocaleLowerCase();
 
   return tasks.filter((task) => {
-    if (filter.workspaceId && task.workspaceId !== filter.workspaceId) {
-      return false;
-    }
-
-    if (filter.versionId && task.versionId !== filter.versionId) {
+    if (filter.versionId !== null && task.versionId !== filter.versionId) {
       return false;
     }
 
@@ -55,14 +50,6 @@ export function filterTasks(tasks: TaskRecord[], filter: TaskFilter): TaskRecord
       return true;
     }
 
-    const searchableFields = [task.title, task.assigneeName, task.versionName]
-      .join(" ")
-      .toLocaleLowerCase();
-
-    if (!searchableFields.includes(normalizedSearch)) {
-      return false;
-    }
-
-    return true;
+    return task.title.toLocaleLowerCase().includes(normalizedSearch);
   });
 }

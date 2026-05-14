@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { type TaskRecord, type TaskRecordUpsert } from "@tasklist/core";
+import { type TaskRecord } from "@tasklist/core";
 import {
-  createUpsertResponse,
   createSnapshotResponse,
-  type CloudTransportEnvelope,
-  type SyncSnapshotResponse
+  type SnapshotResponse,
+  type SyncEnvelope,
+  type UpsertResponse
 } from "../src/index.js";
 
 const task: TaskRecord = {
   id: "task-1",
   workspaceId: "ws-1",
   title: "Ship contracts",
-  priority: "high",
+  priority: "A",
   status: "todo",
   pinned: false,
   sortIndex: 10,
@@ -26,53 +26,36 @@ const task: TaskRecord = {
 };
 
 describe("createSnapshotResponse", () => {
-  it("builds a cloud transport snapshot response from task records", () => {
-    const response = createSnapshotResponse("ws-1", [task]);
+  it("builds a flat snapshot response from task records", () => {
+    const response = createSnapshotResponse("ws-1", [task], "cursor-2");
 
-    expect(response).toEqual<SyncSnapshotResponse>({
-      transport: {
-        kind: "http",
-        version: 1
-      },
-      snapshot: {
-        workspaceId: "ws-1",
-        tasks: [task],
-        serverTime: "2026-05-14T10:00:00.000Z"
-      }
+    expect(response).toEqual<SnapshotResponse>({
+      workspaceId: "ws-1",
+      cursor: "cursor-2",
+      tasks: [task]
     });
   });
 
-  it("uses the newest updatedAt value from upserts when tasks are present", () => {
-    const newerTask = {
-      ...task,
-      id: "task-2",
-      updatedAt: "2026-05-14T11:30:00.000Z"
-    } satisfies TaskRecordUpsert;
+  it("defines sync envelopes and flat upsert responses with the planned shape", () => {
+    const message: SyncEnvelope = {
+      channel: "cloud",
+      action: "upsert",
+      workspaceId: "ws-1",
+      entityType: "task",
+      entityId: "task-1",
+      createdAt: "2026-05-14T10:00:00.000Z",
+      payload: task
+    };
 
-    expect(createSnapshotResponse("ws-1", [task, newerTask]).snapshot.serverTime).toBe(
-      "2026-05-14T11:30:00.000Z"
-    );
-  });
+    const response: UpsertResponse = {
+      accepted: [message.entityId],
+      cursor: "cursor-3"
+    };
 
-  it("exposes an extensible transport envelope", () => {
-    const response = createSnapshotResponse("ws-1", [task]);
-
-    expect(response.transport).toEqual<CloudTransportEnvelope>({
-      kind: "http",
-      version: 1
-    });
-  });
-
-  it("wraps upsert responses in the same cloud transport shape", () => {
-    expect(createUpsertResponse("ws-1", 2)).toEqual({
-      transport: {
-        kind: "http",
-        version: 1
-      },
-      result: {
-        workspaceId: "ws-1",
-        accepted: 2
-      }
+    expect(message.payload).toEqual(task);
+    expect(response).toEqual({
+      accepted: ["task-1"],
+      cursor: "cursor-3"
     });
   });
 });
