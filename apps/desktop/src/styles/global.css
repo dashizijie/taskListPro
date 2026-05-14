@@ -1,0 +1,24 @@
+@import "./tokens.css";
+@import "./workbench.css";
+
+:root {
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  background: var(--dt-bg-canvas);
+  color: var(--dt-text-main);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--dt-bg-canvas);
+}

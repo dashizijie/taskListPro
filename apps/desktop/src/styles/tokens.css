@@ -1,0 +1,15 @@
+:root {
+  color-scheme: dark;
+  --dt-bg-canvas: #0b0f13;
+  --dt-bg-panel: #131920;
+  --dt-bg-panel-strong: #1a2129;
+  --dt-border-strong: #36414d;
+  --dt-border-soft: #242c35;
+  --dt-text-main: #ebf1f7;
+  --dt-text-soft: #8e9aa8;
+  --dt-accent: #88a5ff;
+  --dt-accent-success: #53c08a;
+  --dt-accent-warning: #d8a14a;
+  --dt-accent-danger: #e86d5f;
+  --dt-shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
