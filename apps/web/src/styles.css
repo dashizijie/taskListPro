@@ -1,0 +1,130 @@
+:root {
+  color-scheme: light;
+  --bg: #ece6dc;
+  --bg-strong: #e2d8cb;
+  --surface: rgba(255, 250, 244, 0.76);
+  --surface-strong: rgba(247, 239, 229, 0.9);
+  --line: rgba(94, 77, 59, 0.18);
+  --text: #2f241b;
+  --muted: #766555;
+  --shadow: 0 24px 60px rgba(75, 56, 36, 0.12);
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  background:
+    radial-gradient(circle at top left, rgba(255, 255, 255, 0.75), transparent 28%),
+    linear-gradient(180deg, #f7f0e6 0%, var(--bg) 100%);
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: transparent;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.app-shell {
+  min-height: 100vh;
+  padding: 24px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 20px;
+}
+
+.topbar {
+  padding: 18px 24px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background:
+    linear-gradient(135deg, rgba(255, 249, 240, 0.95), rgba(234, 224, 212, 0.86)),
+    var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.topbar__eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.topbar__title {
+  margin: 0;
+  font-size: clamp(1.8rem, 1.4rem + 1.3vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.85fr) minmax(280px, 1.4fr) minmax(220px, 0.95fr);
+  gap: 18px;
+  min-height: 0;
+}
+
+.workbench__sidebar,
+.workbench__main {
+  min-height: 420px;
+  padding: 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background:
+    linear-gradient(180deg, var(--surface) 0%, var(--surface-strong) 100%);
+  box-shadow: var(--shadow);
+}
+
+.workbench__main {
+  background:
+    linear-gradient(180deg, rgba(252, 247, 240, 0.96), rgba(241, 232, 220, 0.92));
+}
+
+.workbench__sidebar--left {
+  transform: rotate(-0.4deg);
+}
+
+.workbench__sidebar--right {
+  transform: rotate(0.4deg);
+}
+
+.panel__kicker {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.panel__copy {
+  margin: 0;
+  max-width: 22rem;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    padding: 16px;
+  }
+
+  .workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .workbench__sidebar--left,
+  .workbench__sidebar--right {
+    transform: none;
+  }
+
+  .workbench__sidebar,
+  .workbench__main {
+    min-height: 180px;
+  }
+}
