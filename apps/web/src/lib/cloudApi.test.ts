@@ -79,34 +79,26 @@ describe("pushTaskUpsert", () => {
     vi.unstubAllGlobals();
   });
 
-  it("posts the upsert envelope collection to the cloud api", async () => {
+  it("posts a task upsert message to the cloud api", async () => {
     const responseBody = {
       accepted: ["task-1"],
       cursor: "ws-1:2"
     };
-    const message = {
-      channel: "cloud" as const,
-      action: "upsert" as const,
+    const task = {
+      id: "task-1",
       workspaceId: "ws-1",
-      entityType: "task" as const,
-      entityId: "task-1",
-      createdAt: "2026-05-14T00:00:00.000Z",
-      payload: {
-        id: "task-1",
-        workspaceId: "ws-1",
-        title: "Ship helper contract fix",
-        priority: "A" as const,
-        status: "doing" as const,
-        pinned: false,
-        sortIndex: 10,
-        assigneeId: null,
-        assigneeName: null,
-        versionId: null,
-        versionName: null,
-        attachmentCount: 0,
-        hasAlert: false,
-        updatedAt: "2026-05-14T00:00:00.000Z"
-      }
+      title: "Ship helper contract fix",
+      priority: "A" as const,
+      status: "doing" as const,
+      pinned: false,
+      sortIndex: 10,
+      assigneeId: null,
+      assigneeName: null,
+      versionId: null,
+      versionName: null,
+      attachmentCount: 0,
+      hasAlert: false,
+      updatedAt: "2026-05-14T00:00:00.000Z"
     };
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -116,22 +108,36 @@ describe("pushTaskUpsert", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(
-      pushTaskUpsert("https://cloud.example/base/", message.payload, [message])
+      pushTaskUpsert("https://cloud.example/base/", "ws-1", task)
     ).resolves.toEqual(responseBody);
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://cloud.example/api/v1/sync/upsert",
-      expect.objectContaining({
-        method: "POST",
-        headers: {
-          accept: "application/json",
-          "content-type": "application/json"
-        },
-        body: JSON.stringify({
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const [requestUrl, requestInit] = fetchMock.mock.calls[0] as [
+      string,
+      RequestInit
+    ];
+
+    expect(requestUrl).toBe("https://cloud.example/api/v1/sync/upsert");
+    expect(requestInit).toMatchObject({
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json"
+      }
+    });
+    expect(JSON.parse(String(requestInit.body))).toEqual({
+      workspaceId: "ws-1",
+      messages: [
+        expect.objectContaining({
+          channel: "cloud",
+          action: "upsert",
           workspaceId: "ws-1",
-          messages: [message]
+          entityType: "task",
+          entityId: "task-1",
+          payload: task
         })
-      })
-    );
+      ]
+    });
   });
 });
