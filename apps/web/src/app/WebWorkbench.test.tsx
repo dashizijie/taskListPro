@@ -294,15 +294,15 @@ describe("WebWorkbench", () => {
     const secondTask = screen.getByRole("button", { name: /Ops review cleanup/i });
 
     await waitFor(() => {
-      expect(firstTask).toHaveAttribute("aria-pressed", "true");
-      expect(secondTask).toHaveAttribute("aria-pressed", "false");
+      expect(firstTask).toHaveAttribute("aria-current", "true");
+      expect(secondTask).not.toHaveAttribute("aria-current");
     });
 
     fireEvent.click(secondTask);
 
     await waitFor(() => {
-      expect(firstTask).toHaveAttribute("aria-pressed", "false");
-      expect(secondTask).toHaveAttribute("aria-pressed", "true");
+      expect(firstTask).not.toHaveAttribute("aria-current");
+      expect(secondTask).toHaveAttribute("aria-current", "true");
     });
 
     expect(screen.getByText("Select a task to inspect its latest browser-ready summary.")).toBeInTheDocument();
@@ -361,8 +361,8 @@ describe("WebWorkbench", () => {
     fireEvent.click(secondTask);
 
     await waitFor(() => {
-      expect(secondTask).toHaveAttribute("aria-pressed", "true");
-      expect(firstTask).toHaveAttribute("aria-pressed", "false");
+      expect(secondTask).toHaveAttribute("aria-current", "true");
+      expect(firstTask).not.toHaveAttribute("aria-current");
     });
 
     const versionsRegion = screen.getByRole("region", { name: "Versions" });
@@ -372,7 +372,7 @@ describe("WebWorkbench", () => {
       expect(
         screen.queryByRole("button", { name: /Ops review cleanup/i })
       ).not.toBeInTheDocument();
-      expect(firstTask).toHaveAttribute("aria-pressed", "false");
+      expect(firstTask).not.toHaveAttribute("aria-current");
     });
   });
 });

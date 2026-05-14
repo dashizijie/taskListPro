@@ -11,16 +11,16 @@ export function TaskRow({ task, isSelected, onSelect }: TaskRowProps) {
     <button
       type="button"
       className={`task-row ${isSelected ? "task-row--selected" : ""}`}
-      aria-pressed={isSelected}
+      aria-current={isSelected ? "true" : undefined}
       onClick={onSelect}
     >
       <span className="task-row__main">
-        <div className="task-row__badges">
+        <span className="task-row__badges">
           <span className="task-row__priority">Priority {task.priority}</span>
           <span className="task-row__status">{task.status}</span>
           {task.pinned ? <span className="task-row__flag">Pinned</span> : null}
           {task.hasAlert ? <span className="task-row__flag">Alert</span> : null}
-        </div>
+        </span>
 
         <span className="task-row__title">{task.title}</span>
 
