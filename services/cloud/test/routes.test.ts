@@ -178,4 +178,105 @@ describe("cloud routes", () => {
 
     expect(response.statusCode).toBe(400);
   });
+
+  it("rejects a mixed batch atomically and leaves an existing snapshot unchanged", async () => {
+    await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [validMessage]
+      }
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            entityId: "task-2",
+            payload: {
+              ...validMessage.payload,
+              id: "task-2",
+              title: "Another task"
+            }
+          },
+          {
+            ...validMessage,
+            entityId: "task-3"
+          }
+        ]
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+
+    const snapshotResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/sync/snapshot/ws-1"
+    });
+
+    expect(snapshotResponse.statusCode).toBe(200);
+    expect(snapshotResponse.json()).toEqual({
+      workspaceId: "ws-1",
+      cursor: "ws-1:1",
+      tasks: [
+        {
+          id: "task-1",
+          workspaceId: "ws-1",
+          title: "Sync this task",
+          priority: "B",
+          status: "doing",
+          pinned: false,
+          sortIndex: 10,
+          assigneeId: "user-1",
+          assigneeName: "Alex",
+          versionId: "v1",
+          versionName: "Launch",
+          attachmentCount: 1,
+          hasAlert: false,
+          updatedAt: "2026-05-14T10:00:00.000Z"
+        }
+      ]
+    });
+  });
+
+  it("rejects unknown payload properties and persists nothing", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      headers: {
+        "content-type": "application/json"
+      },
+      payload: JSON.stringify({
+        workspaceId: "ws-1",
+        messages: [
+          {
+            ...validMessage,
+            payload: {
+              ...validMessage.payload,
+              unexpectedFlag: true
+            }
+          }
+        ]
+      })
+    });
+
+    expect(response.statusCode).toBe(400);
+
+    const snapshotResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/sync/snapshot/ws-1"
+    });
+
+    expect(snapshotResponse.statusCode).toBe(200);
+    expect(snapshotResponse.json()).toEqual({
+      workspaceId: "ws-1",
+      cursor: "ws-1:0",
+      tasks: []
+    });
+  });
 });

@@ -18,7 +18,13 @@ type TaskStore = Map<string, Map<string, TaskRecord>>;
 type CursorStore = Map<string, number>;
 
 export function buildServer() {
-  const app = Fastify();
+  const app = Fastify({
+    ajv: {
+      customOptions: {
+        removeAdditional: false
+      }
+    }
+  });
   const store: TaskStore = new Map();
   const cursors: CursorStore = new Map();
 
@@ -47,12 +53,14 @@ export function buildServer() {
         body: {
           type: "object",
           required: ["workspaceId", "messages"],
+          additionalProperties: false,
           properties: {
             workspaceId: { type: "string" },
             messages: {
               type: "array",
               items: {
                 type: "object",
+                additionalProperties: false,
                 required: [
                   "channel",
                   "action",
@@ -80,6 +88,7 @@ export function buildServer() {
                   createdAt: { type: "string" },
                   payload: {
                     type: "object",
+                    additionalProperties: false,
                     required: [
                       "id",
                       "workspaceId",
@@ -124,12 +133,15 @@ export function buildServer() {
       }
     },
     async (request, reply): Promise<UpsertResponse> => {
-      const workspaceTasks =
-        store.get(request.body.workspaceId) ?? new Map<string, TaskRecord>();
+      const liveWorkspaceTasks = store.get(request.body.workspaceId) ?? new Map<string, TaskRecord>();
+      const nextWorkspaceTasks = new Map(liveWorkspaceTasks);
       const accepted: string[] = [];
 
       for (const message of request.body.messages as SyncEnvelope[]) {
-        if (!isConsistentUpsertMessage(request.body.workspaceId, message)) {
+        if (
+          !hasOnlyTaskPayloadProperties(message.payload as TaskRecord & Record<string, unknown>) ||
+          !isConsistentUpsertMessage(request.body.workspaceId, message)
+        ) {
           reply.code(400);
 
           return {
@@ -138,11 +150,11 @@ export function buildServer() {
           };
         }
 
-        workspaceTasks.set(message.payload.id, message.payload);
+        nextWorkspaceTasks.set(message.payload.id, message.payload);
         accepted.push(message.entityId || message.payload.id);
       }
 
-      store.set(request.body.workspaceId, workspaceTasks);
+      store.set(request.body.workspaceId, nextWorkspaceTasks);
       const nextCursorValue = (cursors.get(request.body.workspaceId) ?? 0) + 1;
       cursors.set(request.body.workspaceId, nextCursorValue);
 
@@ -177,6 +189,27 @@ function isConsistentUpsertMessage(
 function isUpsertAction(action: SyncAction): action is "upsert" {
   return action === "upsert";
 }
+
+function hasOnlyTaskPayloadProperties(payload: Record<string, unknown>): boolean {
+  return Object.keys(payload).every((key) => TASK_PAYLOAD_KEYS.has(key));
+}
+
+const TASK_PAYLOAD_KEYS = new Set([
+  "id",
+  "workspaceId",
+  "title",
+  "priority",
+  "status",
+  "pinned",
+  "sortIndex",
+  "assigneeId",
+  "assigneeName",
+  "versionId",
+  "versionName",
+  "attachmentCount",
+  "hasAlert",
+  "updatedAt"
+]);
 
 const isMainModule = process.argv[1]
   ? import.meta.url === new URL(`file://${process.argv[1]}`).href
