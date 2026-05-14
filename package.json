@@ -1,0 +1,12 @@
+{
+  "name": "tasklistpro-web-workbench-ui",
+  "private": true,
+  "packageManager": "pnpm@10.20.0",
+  "scripts": {
+    "dev:cloud": "corepack pnpm --filter @tasklist/cloud dev",
+    "build:cloud": "corepack pnpm --filter @tasklist/cloud... build",
+    "test:cloud": "corepack pnpm --filter @tasklist/cloud test",
+    "test": "corepack pnpm -r test",
+    "build": "corepack pnpm -r build"
+  }
+}
