@@ -4,7 +4,8 @@ import { type TaskRecord } from "@tasklist/core";
 import {
   createSnapshotResponse,
   type SnapshotResponse,
-  type SyncEnvelope,
+  type UpsertMessage,
+  type UpsertRequest,
   type UpsertResponse
 } from "../src/index.js";
 
@@ -36,8 +37,8 @@ describe("createSnapshotResponse", () => {
     });
   });
 
-  it("defines sync envelopes and flat upsert responses with the planned shape", () => {
-    const message: SyncEnvelope = {
+  it("defines a narrower upsert message/request shape for the http upsert contract", () => {
+    const message: UpsertMessage = {
       channel: "cloud",
       action: "upsert",
       workspaceId: "ws-1",
@@ -47,12 +48,17 @@ describe("createSnapshotResponse", () => {
       payload: task
     };
 
+    const request: UpsertRequest = {
+      workspaceId: "ws-1",
+      messages: [message]
+    };
+
     const response: UpsertResponse = {
       accepted: [message.entityId],
       cursor: "cursor-3"
     };
 
-    expect(message.payload).toEqual(task);
+    expect(request.messages[0]?.payload).toEqual(task);
     expect(response).toEqual({
       accepted: ["task-1"],
       cursor: "cursor-3"

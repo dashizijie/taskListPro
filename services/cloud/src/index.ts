@@ -8,8 +8,7 @@ import {
   SYNC_CHANNELS,
   createSnapshotResponse,
   type SnapshotResponse,
-  type SyncEnvelope,
-  type SyncAction,
+  type UpsertMessage,
   type UpsertRequest,
   type UpsertResponse
 } from "@tasklist/sync";
@@ -133,11 +132,20 @@ export function buildServer() {
       }
     },
     async (request, reply): Promise<UpsertResponse> => {
+      if (request.body.messages.length === 0) {
+        reply.code(400);
+
+        return {
+          accepted: [],
+          cursor: formatCursor(request.body.workspaceId, cursors.get(request.body.workspaceId) ?? 0)
+        };
+      }
+
       const liveWorkspaceTasks = store.get(request.body.workspaceId) ?? new Map<string, TaskRecord>();
       const nextWorkspaceTasks = new Map(liveWorkspaceTasks);
       const accepted: string[] = [];
 
-      for (const message of request.body.messages as SyncEnvelope[]) {
+      for (const message of request.body.messages as UpsertMessage[]) {
         if (
           !hasOnlyTaskPayloadProperties(message.payload as TaskRecord & Record<string, unknown>) ||
           !isConsistentUpsertMessage(request.body.workspaceId, message)
@@ -176,18 +184,13 @@ function formatCursor(workspaceId: string, value: number): string {
 
 function isConsistentUpsertMessage(
   requestWorkspaceId: string,
-  message: SyncEnvelope
+  message: UpsertMessage
 ): boolean {
   return (
-    isUpsertAction(message.action) &&
     requestWorkspaceId === message.workspaceId &&
     requestWorkspaceId === message.payload.workspaceId &&
     message.entityId === message.payload.id
   );
-}
-
-function isUpsertAction(action: SyncAction): action is "upsert" {
-  return action === "upsert";
 }
 
 function hasOnlyTaskPayloadProperties(payload: Record<string, unknown>): boolean {

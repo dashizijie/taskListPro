@@ -25,6 +25,10 @@ export interface SyncEnvelope {
   payload: TaskRecord;
 }
 
+export interface UpsertMessage extends Omit<SyncEnvelope, "action"> {
+  action: "upsert";
+}
+
 export interface SnapshotResponse {
   workspaceId: string;
   cursor: string;
@@ -33,7 +37,7 @@ export interface SnapshotResponse {
 
 export interface UpsertRequest {
   workspaceId: string;
-  messages: SyncEnvelope[];
+  messages: UpsertMessage[];
 }
 
 export interface UpsertResponse {

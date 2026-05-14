@@ -279,4 +279,33 @@ describe("cloud routes", () => {
       tasks: []
     });
   });
+
+  it("rejects empty upsert batches without advancing the cursor or persisting state", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: []
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({
+      accepted: [],
+      cursor: "ws-1:0"
+    });
+
+    const snapshotResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/sync/snapshot/ws-1"
+    });
+
+    expect(snapshotResponse.statusCode).toBe(200);
+    expect(snapshotResponse.json()).toEqual({
+      workspaceId: "ws-1",
+      cursor: "ws-1:0",
+      tasks: []
+    });
+  });
 });
