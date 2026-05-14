@@ -5,6 +5,11 @@ export const mockWorkbenchState: WorkbenchState = {
   channel: "LOCAL",
   health: "healthy",
   syncLabel: "Synced",
+  syncDetails: {
+    pendingMutations: 0,
+    lastSyncAt: "2026-05-14T09:41:00.000Z",
+    lastSyncError: null
+  },
   draftTitle: "",
   search: "",
   onlyMine: false,
