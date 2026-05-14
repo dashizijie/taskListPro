@@ -1,4 +1,4 @@
-import { EmptyDetailState } from "../components/EmptyDetailState";
+import { TaskDetailPanel } from "../components/TaskDetailPanel";
 import { TaskList } from "../components/TaskList";
 import { TaskListHeader } from "../components/TaskListHeader";
 import { WorkbenchSidebar } from "../components/WorkbenchSidebar";
@@ -8,13 +8,24 @@ import { useWebWorkbenchController } from "../state/useWebWorkbenchController";
 export function WebWorkbench() {
   const controller = useWebWorkbenchController();
 
+  function focusTaskComposer() {
+    const taskComposerInput = document.getElementById("new-task-title");
+
+    if (taskComposerInput instanceof HTMLInputElement) {
+      taskComposerInput.focus();
+      taskComposerInput.select();
+    }
+  }
+
   return (
     <div className="app-shell">
       <WorkbenchTopbar
+        workspaceId={controller.workspaceId}
         syncStatus={controller.syncStatus}
         syncMessage={controller.syncMessage}
         taskCount={controller.taskCount}
         totalTaskCount={controller.totalTaskCount}
+        onRequestTaskComposer={focusTaskComposer}
       />
 
       <div className="workbench" aria-label="Task workspace">
@@ -36,6 +47,7 @@ export function WebWorkbench() {
             taskCount={controller.taskCount}
             totalTaskCount={controller.totalTaskCount}
             quickFilter={controller.quickFilter}
+            onCreateTask={controller.createTask}
           />
           <TaskList
             tasks={controller.tasks}
@@ -44,7 +56,7 @@ export function WebWorkbench() {
           />
         </section>
 
-        <EmptyDetailState />
+        <TaskDetailPanel task={controller.selectedTask} />
       </div>
     </div>
   );

@@ -21,7 +21,7 @@ export function TaskList({ tasks, selectedTaskId, onSelectTask }: TaskListProps)
   }
 
   return (
-      <div className="task-list" role="list" aria-label="Filtered tasks">
+    <div className="task-list__rows" role="list" aria-label="Filtered tasks">
       {tasks.map((task) => (
         <div key={task.id} role="listitem">
           <TaskRow

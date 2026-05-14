@@ -1,7 +1,7 @@
 import type { TaskRecord } from "@tasklist/core";
 import { useEffect, useMemo, useState } from "react";
 
-import { fetchWorkspaceSnapshot } from "../lib/cloudApi";
+import { fetchWorkspaceSnapshot, pushTaskUpsert } from "../lib/cloudApi";
 import {
   loadWorkbenchPrefs,
   saveWorkbenchPrefs
@@ -39,6 +39,42 @@ function sortTasks(tasks: TaskRecord[]): TaskRecord[] {
 
     return right.updatedAt.localeCompare(left.updatedAt);
   });
+}
+
+function createTaskId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `task-${Date.now()}`;
+}
+
+function buildDraftTask(
+  title: string,
+  workspaceId: string,
+  currentAssigneeId: string,
+  sortIndex: number,
+  versionId: string | null,
+  versionName: string | null
+): TaskRecord {
+  const updatedAt = new Date().toISOString();
+
+  return {
+    id: createTaskId(),
+    workspaceId,
+    title,
+    priority: "B",
+    status: "todo",
+    pinned: false,
+    sortIndex,
+    assigneeId: currentAssigneeId,
+    assigneeName: "You",
+    versionId,
+    versionName,
+    attachmentCount: 0,
+    hasAlert: false,
+    updatedAt
+  };
 }
 
 function applyQuickFilter(tasks: TaskRecord[], quickFilter: QuickFilterId): TaskRecord[] {
@@ -129,7 +165,10 @@ export function useWebWorkbenchController() {
           return;
         }
 
-        setTasks(sortTasks(snapshot.tasks));
+        const sortedTasks = sortTasks(snapshot.tasks);
+
+        setTasks(sortedTasks);
+        setSelectedTaskId(sortedTasks[0]?.id ?? null);
         setSyncStatus("synced");
         setSyncMessage(`Snapshot ${snapshot.cursor} loaded`);
       } catch {
@@ -138,6 +177,7 @@ export function useWebWorkbenchController() {
         }
 
         setTasks([]);
+        setSelectedTaskId(null);
         setSyncStatus("error");
         setSyncMessage("Snapshot unavailable");
       }
@@ -197,6 +237,50 @@ export function useWebWorkbenchController() {
     [selectedTaskId, tasks]
   );
 
+  async function createTask(title: string) {
+    const normalizedTitle = title.trim();
+
+    if (!normalizedTitle) {
+      return false;
+    }
+
+    const selectedVersion =
+      versionId === null
+        ? null
+        : versionOptions.find((option) => option.id === versionId) ?? null;
+    const nextSortIndex =
+      tasks.reduce((lowest, task) => Math.min(lowest, task.sortIndex), 0) - 10;
+    const draftTask = buildDraftTask(
+      normalizedTitle,
+      DEFAULT_WORKSPACE_ID,
+      DEFAULT_ASSIGNEE_ID,
+      nextSortIndex,
+      versionId,
+      selectedVersion?.label ?? null
+    );
+
+    setTasks((currentTasks) => sortTasks([...currentTasks, draftTask]));
+    setSelectedTaskId(draftTask.id);
+    setSyncStatus("syncing");
+    setSyncMessage("Saving task draft");
+
+    try {
+      const response = await pushTaskUpsert(
+        undefined,
+        DEFAULT_WORKSPACE_ID,
+        draftTask
+      );
+
+      setSyncStatus("synced");
+      setSyncMessage("Task synced to cloud");
+      return true;
+    } catch {
+      setSyncStatus("error");
+      setSyncMessage("Task sync failed");
+      return false;
+    }
+  }
+
   return {
     workspaceId: DEFAULT_WORKSPACE_ID,
     currentAssigneeId: DEFAULT_ASSIGNEE_ID,
@@ -213,6 +297,7 @@ export function useWebWorkbenchController() {
     versionOptions,
     syncStatus,
     syncMessage,
+    createTask,
     setOnlyMine,
     setSearch,
     setVersionId,

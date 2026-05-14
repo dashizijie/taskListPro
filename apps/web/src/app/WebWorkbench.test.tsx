@@ -305,7 +305,15 @@ describe("WebWorkbench", () => {
       expect(secondTask).toHaveAttribute("aria-current", "true");
     });
 
-    expect(screen.getByText("Select a task to inspect its latest browser-ready summary.")).toBeInTheDocument();
+    const detailPanel = screen.getByRole("complementary", { name: "Task details" });
+
+    expect(
+      within(detailPanel).getByRole("heading", { name: "Ops review cleanup" })
+    ).toBeInTheDocument();
+    expect(within(detailPanel).getByText("Mina")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Select a task to inspect its latest browser-ready summary.")
+    ).not.toBeInTheDocument();
   });
 
   it("preserves selection when filters hide the selected task", async () => {
@@ -368,11 +376,17 @@ describe("WebWorkbench", () => {
     const versionsRegion = screen.getByRole("region", { name: "Versions" });
     fireEvent.click(within(versionsRegion).getByText("Launch Board"));
 
+    const detailPanel = screen.getByRole("complementary", { name: "Task details" });
+
     await waitFor(() => {
       expect(
         screen.queryByRole("button", { name: /Ops review cleanup/i })
       ).not.toBeInTheDocument();
       expect(firstTask).not.toHaveAttribute("aria-current");
     });
+
+    expect(
+      within(detailPanel).getByRole("heading", { name: "Ops review cleanup" })
+    ).toBeInTheDocument();
   });
 });

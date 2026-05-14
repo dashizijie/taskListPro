@@ -2,25 +2,29 @@ import { SyncStatusIndicator } from "./SyncStatusIndicator";
 import type { SyncStatus } from "../state/useWebWorkbenchController";
 
 interface WorkbenchTopbarProps {
+  workspaceId: string;
   syncStatus: SyncStatus;
   syncMessage: string;
   taskCount: number;
   totalTaskCount: number;
+  onRequestTaskComposer: () => void;
 }
 
 export function WorkbenchTopbar({
+  workspaceId,
   syncStatus,
   syncMessage,
   taskCount,
-  totalTaskCount
+  totalTaskCount,
+  onRequestTaskComposer
 }: WorkbenchTopbarProps) {
   return (
     <header className="topbar" role="banner" aria-label="Web task workbench">
       <div className="topbar__intro">
-        <div className="topbar__eyebrow">Browser workbench</div>
+        <div className="topbar__eyebrow">Workspace {workspaceId}</div>
         <h1 className="topbar__title">Web task workbench</h1>
         <p className="topbar__summary">
-          Filtered browser view with warm, organized columns for review and triage.
+          Mouse-first browser desk for filtering, reviewing, and tightening live task queues.
         </p>
       </div>
 
@@ -33,6 +37,13 @@ export function WorkbenchTopbar({
         </div>
 
         <div className="topbar__actions">
+          <button
+            type="button"
+            className="topbar__action"
+            onClick={onRequestTaskComposer}
+          >
+            New task
+          </button>
           <SyncStatusIndicator status={syncStatus} message={syncMessage} />
         </div>
       </div>
