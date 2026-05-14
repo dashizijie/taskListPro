@@ -2,61 +2,67 @@ export type TaskStatus = "todo" | "in_progress" | "done";
 
 export type TaskPriority = "low" | "medium" | "high";
 
-export interface Task {
+export interface TaskRecord {
   id: string;
   workspaceId: string;
   title: string;
-  description?: string;
-  status: TaskStatus;
   priority: TaskPriority;
-  tags: string[];
+  status: TaskStatus;
+  pinned: boolean;
+  sortIndex: number;
+  assigneeId: string;
+  assigneeName: string;
+  versionId: string;
+  versionName: string;
+  attachmentCount: number;
+  hasAlert: boolean;
   updatedAt: string;
-  completedAt?: string;
 }
 
-export type TaskUpsert = Task;
+export type TaskRecordUpsert = TaskRecord;
 
 export interface TaskFilter {
   workspaceId?: string;
-  statuses?: TaskStatus[];
-  priorities?: TaskPriority[];
-  tags?: string[];
-  searchText?: string;
-  includeCompleted?: boolean;
+  onlyMine?: boolean;
+  search?: string;
+  versionId?: string;
+  currentAssigneeId?: string;
 }
 
-export function filterTasks(tasks: Task[], filter: TaskFilter): Task[] {
-  const normalizedSearch = filter.searchText?.trim().toLocaleLowerCase();
+export function filterTasks(tasks: TaskRecord[], filter: TaskFilter): TaskRecord[] {
+  const normalizedSearch = filter.search?.trim().toLocaleLowerCase();
 
   return tasks.filter((task) => {
     if (filter.workspaceId && task.workspaceId !== filter.workspaceId) {
       return false;
     }
 
-    if (filter.statuses?.length && !filter.statuses.includes(task.status)) {
+    if (filter.versionId && task.versionId !== filter.versionId) {
       return false;
     }
 
-    if (filter.priorities?.length && !filter.priorities.includes(task.priority)) {
-      return false;
-    }
+    if (filter.onlyMine) {
+      if (!filter.currentAssigneeId) {
+        return false;
+      }
 
-    if (filter.tags?.length && !filter.tags.every((tag) => task.tags.includes(tag))) {
-      return false;
-    }
-
-    if (filter.includeCompleted === false && task.status === "done") {
-      return false;
+      if (task.assigneeId !== filter.currentAssigneeId) {
+        return false;
+      }
     }
 
     if (!normalizedSearch) {
       return true;
     }
 
-    const searchableFields = [task.title, task.description ?? "", ...task.tags]
+    const searchableFields = [task.title, task.assigneeName, task.versionName]
       .join(" ")
       .toLocaleLowerCase();
 
-    return searchableFields.includes(normalizedSearch);
+    if (!searchableFields.includes(normalizedSearch)) {
+      return false;
+    }
+
+    return true;
   });
 }

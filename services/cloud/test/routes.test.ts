@@ -29,25 +29,44 @@ describe("cloud routes", () => {
       method: "POST",
       url: "/api/v1/sync/upsert",
       payload: {
-        workspaceId: "ws-1",
-        tasks: [
-          {
-            id: "task-1",
-            workspaceId: "ws-1",
-            title: "Sync this task",
-            status: "todo",
-            priority: "medium",
-            tags: ["sync"],
-            updatedAt: "2026-05-14T10:00:00.000Z"
-          }
-        ]
+        transport: {
+          kind: "http",
+          version: 1
+        },
+        payload: {
+          workspaceId: "ws-1",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-1",
+              title: "Sync this task",
+              priority: "medium",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: "user-1",
+              assigneeName: "Alex",
+              versionId: "v1",
+              versionName: "Launch",
+              attachmentCount: 1,
+              hasAlert: false,
+              updatedAt: "2026-05-14T10:00:00.000Z"
+            }
+          ]
+        }
       }
     });
 
     expect(upsertResponse.statusCode).toBe(202);
     expect(upsertResponse.json()).toEqual({
-      accepted: 1,
-      workspaceId: "ws-1"
+      transport: {
+        kind: "http",
+        version: 1
+      },
+      result: {
+        accepted: 1,
+        workspaceId: "ws-1"
+      }
     });
 
     const snapshotResponse = await app.inject({
@@ -57,19 +76,60 @@ describe("cloud routes", () => {
 
     expect(snapshotResponse.statusCode).toBe(200);
     expect(snapshotResponse.json()).toEqual({
-      workspaceId: "ws-1",
-      tasks: [
-        {
-          id: "task-1",
-          workspaceId: "ws-1",
-          title: "Sync this task",
-          status: "todo",
-          priority: "medium",
-          tags: ["sync"],
-          updatedAt: "2026-05-14T10:00:00.000Z"
-        }
-      ],
-      serverTime: "2026-05-14T10:00:00.000Z"
+      transport: {
+        kind: "http",
+        version: 1
+      },
+      snapshot: {
+        workspaceId: "ws-1",
+        tasks: [
+          {
+            id: "task-1",
+            workspaceId: "ws-1",
+            title: "Sync this task",
+            priority: "medium",
+            status: "todo",
+            pinned: false,
+            sortIndex: 10,
+            assigneeId: "user-1",
+            assigneeName: "Alex",
+            versionId: "v1",
+            versionName: "Launch",
+            attachmentCount: 1,
+            hasAlert: false,
+            updatedAt: "2026-05-14T10:00:00.000Z"
+          }
+        ],
+        serverTime: "2026-05-14T10:00:00.000Z"
+      }
     });
+  });
+
+  it("rejects upserts that do not match the shared task payload shape", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        transport: {
+          kind: "http",
+          version: 1
+        },
+        payload: {
+          workspaceId: "ws-1",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-1",
+              title: "Incomplete task",
+              priority: "medium",
+              status: "todo",
+              updatedAt: "2026-05-14T10:00:00.000Z"
+            }
+          ]
+        }
+      }
+    });
+
+    expect(response.statusCode).toBe(400);
   });
 });

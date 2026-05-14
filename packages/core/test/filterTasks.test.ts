@@ -1,28 +1,39 @@
 import { describe, expect, it } from "vitest";
 
-import { filterTasks, type Task } from "../src/index.js";
+import { filterTasks, type TaskRecord } from "../src/index.js";
 
-const tasks: Task[] = [
+const tasks: TaskRecord[] = [
   {
     id: "task-1",
     workspaceId: "ws-1",
     title: "Ship project plan",
-    description: "Outline the scope and status",
-    status: "todo",
     priority: "high",
-    tags: ["planning", "web"],
+    status: "todo",
+    pinned: true,
+    sortIndex: 10,
+    assigneeId: "user-1",
+    assigneeName: "Alex",
+    versionId: "v1",
+    versionName: "Launch",
+    attachmentCount: 2,
+    hasAlert: false,
     updatedAt: "2026-05-10T12:00:00.000Z"
   },
   {
     id: "task-2",
     workspaceId: "ws-1",
     title: "Review sync API",
-    description: "Validate upload contract",
     status: "done",
     priority: "medium",
-    tags: ["backend"],
-    updatedAt: "2026-05-11T12:00:00.000Z",
-    completedAt: "2026-05-11T13:00:00.000Z"
+    pinned: false,
+    sortIndex: 20,
+    assigneeId: "user-2",
+    assigneeName: "Sam",
+    versionId: "v2",
+    versionName: "Backlog",
+    attachmentCount: 0,
+    hasAlert: true,
+    updatedAt: "2026-05-11T12:00:00.000Z"
   },
   {
     id: "task-3",
@@ -30,7 +41,14 @@ const tasks: Task[] = [
     title: "Polish workspace filters",
     status: "in_progress",
     priority: "low",
-    tags: ["frontend"],
+    pinned: false,
+    sortIndex: 30,
+    assigneeId: "user-1",
+    assigneeName: "Alex",
+    versionId: "v2",
+    versionName: "Backlog",
+    attachmentCount: 1,
+    hasAlert: false,
     updatedAt: "2026-05-12T12:00:00.000Z"
   }
 ];
@@ -40,24 +58,34 @@ describe("filterTasks", () => {
     expect(filterTasks(tasks, {})).toEqual(tasks);
   });
 
-  it("matches search text across title, description, and tags case-insensitively", () => {
-    expect(filterTasks(tasks, { searchText: "UPLOAD" })).toEqual([tasks[1]]);
-    expect(filterTasks(tasks, { searchText: "web" })).toEqual([tasks[0]]);
+  it("matches search across title, assignee name, and version name case-insensitively", () => {
+    expect(filterTasks(tasks, { search: "alex" })).toEqual([tasks[0], tasks[2]]);
+    expect(filterTasks(tasks, { search: "launch" })).toEqual([tasks[0]]);
   });
 
-  it("filters by workspace, status, priority, and tag cumulatively", () => {
+  it("filters by workspace and version id cumulatively", () => {
     expect(
       filterTasks(tasks, {
         workspaceId: "ws-1",
-        statuses: ["todo"],
-        priorities: ["high"],
-        tags: ["planning"]
+        versionId: "v2"
       })
-    ).toEqual([tasks[0]]);
+    ).toEqual([tasks[1]]);
   });
 
-  it("can include or exclude completed tasks", () => {
-    expect(filterTasks(tasks, { includeCompleted: false })).toEqual([tasks[0], tasks[2]]);
-    expect(filterTasks(tasks, { includeCompleted: true })).toEqual(tasks);
+  it("supports onlyMine using currentAssigneeId", () => {
+    expect(filterTasks(tasks, { onlyMine: true, currentAssigneeId: "user-1" })).toEqual([
+      tasks[0],
+      tasks[2]
+    ]);
+  });
+
+  it("does not filter by assignee when onlyMine is false", () => {
+    expect(filterTasks(tasks, { onlyMine: false, currentAssigneeId: "user-1" })).toEqual(
+      tasks
+    );
+  });
+
+  it("returns no tasks for onlyMine when there is no current assignee id", () => {
+    expect(filterTasks(tasks, { onlyMine: true })).toEqual([]);
   });
 });

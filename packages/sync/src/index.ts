@@ -1,4 +1,4 @@
-import type { Task, TaskUpsert } from "@tasklist/core";
+import type { TaskRecord, TaskRecordUpsert } from "@tasklist/core";
 
 export type SyncMessageType = "snapshot_requested" | "tasks_upserted";
 
@@ -10,40 +10,81 @@ export interface SnapshotRequestedMessage {
 export interface TasksUpsertedMessage {
   type: "tasks_upserted";
   workspaceId: string;
-  tasks: TaskUpsert[];
+  tasks: TaskRecordUpsert[];
 }
 
 export type SyncMessage = SnapshotRequestedMessage | TasksUpsertedMessage;
 
-export interface SyncSnapshotResponse {
+export interface CloudTransportEnvelope {
+  kind: "http";
+  version: number;
+}
+
+export interface SyncSnapshotPayload {
   workspaceId: string;
-  tasks: Task[];
+  tasks: TaskRecord[];
   serverTime: string;
 }
 
-export interface SyncUpsertRequest {
+export interface SyncSnapshotResponse {
+  transport: CloudTransportEnvelope;
+  snapshot: SyncSnapshotPayload;
+}
+
+export interface SyncUpsertPayload {
   workspaceId: string;
-  tasks: TaskUpsert[];
+  tasks: TaskRecordUpsert[];
+}
+
+export interface SyncUpsertRequest {
+  transport: CloudTransportEnvelope;
+  payload: SyncUpsertPayload;
 }
 
 export interface SyncUpsertResponse {
-  workspaceId: string;
-  accepted: number;
+  transport: CloudTransportEnvelope;
+  result: {
+    workspaceId: string;
+    accepted: number;
+  };
 }
 
 export function createSnapshotResponse(
   workspaceId: string,
-  tasks: Task[],
+  tasks: TaskRecord[],
   serverTime = resolveServerTime(tasks)
 ): SyncSnapshotResponse {
   return {
-    workspaceId,
-    tasks,
-    serverTime
+    transport: defaultTransportEnvelope(),
+    snapshot: {
+      workspaceId,
+      tasks,
+      serverTime
+    }
   };
 }
 
-function resolveServerTime(tasks: Task[]): string {
+export function createUpsertResponse(
+  workspaceId: string,
+  accepted: number
+): SyncUpsertResponse {
+  return {
+    transport: defaultTransportEnvelope(),
+    result: {
+      workspaceId,
+      accepted
+    }
+  };
+}
+
+export function defaultTransportEnvelope(): CloudTransportEnvelope {
+  return {
+    kind: "http",
+    version: 1
+  };
+}
+
+function resolveServerTime(tasks: TaskRecord[]): string {
   const firstTask = tasks[0];
 
   if (!firstTask) {

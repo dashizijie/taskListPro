@@ -1,13 +1,14 @@
 import Fastify from "fastify";
-import type { TaskUpsert } from "@tasklist/core";
+import type { TaskRecordUpsert } from "@tasklist/core";
 import {
+  createUpsertResponse,
   createSnapshotResponse,
   type SyncSnapshotResponse,
   type SyncUpsertRequest,
   type SyncUpsertResponse
 } from "@tasklist/sync";
 
-type TaskStore = Map<string, Map<string, TaskUpsert>>;
+type TaskStore = Map<string, Map<string, TaskRecordUpsert>>;
 
 export function buildServer() {
   const app = Fastify();
@@ -33,35 +34,58 @@ export function buildServer() {
       schema: {
         body: {
           type: "object",
-          required: ["workspaceId", "tasks"],
+          required: ["transport", "payload"],
           properties: {
-            workspaceId: { type: "string" },
-            tasks: {
-              type: "array",
-              items: {
-                type: "object",
-                required: [
-                  "id",
-                  "workspaceId",
-                  "title",
-                  "status",
-                  "priority",
-                  "tags",
-                  "updatedAt"
-                ],
-                properties: {
-                  id: { type: "string" },
-                  workspaceId: { type: "string" },
-                  title: { type: "string" },
-                  description: { type: "string" },
-                  status: { type: "string" },
-                  priority: { type: "string" },
-                  tags: {
-                    type: "array",
-                    items: { type: "string" }
-                  },
-                  updatedAt: { type: "string" },
-                  completedAt: { type: "string" }
+            transport: {
+              type: "object",
+              required: ["kind", "version"],
+              properties: {
+                kind: { type: "string", const: "http" },
+                version: { type: "number" }
+              }
+            },
+            payload: {
+              type: "object",
+              required: ["workspaceId", "tasks"],
+              properties: {
+                workspaceId: { type: "string" },
+                tasks: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    required: [
+                      "id",
+                      "workspaceId",
+                      "title",
+                      "priority",
+                      "status",
+                      "pinned",
+                      "sortIndex",
+                      "assigneeId",
+                      "assigneeName",
+                      "versionId",
+                      "versionName",
+                      "attachmentCount",
+                      "hasAlert",
+                      "updatedAt"
+                    ],
+                    properties: {
+                      id: { type: "string" },
+                      workspaceId: { type: "string" },
+                      title: { type: "string" },
+                      priority: { type: "string" },
+                      status: { type: "string" },
+                      pinned: { type: "boolean" },
+                      sortIndex: { type: "number" },
+                      assigneeId: { type: "string" },
+                      assigneeName: { type: "string" },
+                      versionId: { type: "string" },
+                      versionName: { type: "string" },
+                      attachmentCount: { type: "number" },
+                      hasAlert: { type: "boolean" },
+                      updatedAt: { type: "string" }
+                    }
+                  }
                 }
               }
             }
@@ -71,20 +95,20 @@ export function buildServer() {
     },
     async (request, reply): Promise<SyncUpsertResponse> => {
       const workspaceTasks =
-        store.get(request.body.workspaceId) ?? new Map<string, TaskUpsert>();
+        store.get(request.body.payload.workspaceId) ?? new Map<string, TaskRecordUpsert>();
 
-      for (const task of request.body.tasks) {
+      for (const task of request.body.payload.tasks) {
         workspaceTasks.set(task.id, task);
       }
 
-      store.set(request.body.workspaceId, workspaceTasks);
+      store.set(request.body.payload.workspaceId, workspaceTasks);
 
       reply.code(202);
 
-      return {
-        workspaceId: request.body.workspaceId,
-        accepted: request.body.tasks.length
-      };
+      return createUpsertResponse(
+        request.body.payload.workspaceId,
+        request.body.payload.tasks.length
+      );
     }
   );
 
