@@ -14,7 +14,7 @@ export function TaskRow({ task, isSelected, onSelect }: TaskRowProps) {
       aria-pressed={isSelected}
       onClick={onSelect}
     >
-      <article className="task-row__main">
+      <span className="task-row__main">
         <div className="task-row__badges">
           <span className="task-row__priority">Priority {task.priority}</span>
           <span className="task-row__status">{task.status}</span>
@@ -22,13 +22,13 @@ export function TaskRow({ task, isSelected, onSelect }: TaskRowProps) {
           {task.hasAlert ? <span className="task-row__flag">Alert</span> : null}
         </div>
 
-        <h3 className="task-row__title">{task.title}</h3>
+        <span className="task-row__title">{task.title}</span>
 
-        <p className="task-row__meta">
+        <span className="task-row__meta">
           {task.assigneeName ?? "Unassigned"} · {task.versionName ?? "No version"} ·{" "}
           {task.attachmentCount} attachments
-        </p>
-      </article>
+        </span>
+      </span>
     </button>
   );
 }

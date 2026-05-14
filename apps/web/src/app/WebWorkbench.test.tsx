@@ -89,7 +89,7 @@ describe("WebWorkbench", () => {
     ).toBeInTheDocument();
 
     expect(
-      await screen.findByRole("heading", { name: "Review browser filters" })
+      await screen.findByRole("button", { name: /Review browser filters/i })
     ).toBeInTheDocument();
     expect(await within(versionsRegion).findByText("Launch Board")).toBeInTheDocument();
   });
@@ -140,10 +140,10 @@ describe("WebWorkbench", () => {
     render(<WebWorkbench />);
 
     expect(
-      await screen.findByRole("heading", { name: "Review browser filters" })
+      await screen.findByRole("button", { name: /Review browser filters/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Ops review cleanup" })
+      screen.getByRole("button", { name: /Ops review cleanup/i })
     ).toBeInTheDocument();
 
     const quickFilters = screen.getByRole("group", { name: "Quick filters" });
@@ -152,10 +152,10 @@ describe("WebWorkbench", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Review browser filters" })
+        screen.getByRole("button", { name: /Review browser filters/i })
       ).toBeInTheDocument();
       expect(
-        screen.queryByRole("heading", { name: "Ops review cleanup" })
+        screen.queryByRole("button", { name: /Ops review cleanup/i })
       ).not.toBeInTheDocument();
     });
 
@@ -163,7 +163,7 @@ describe("WebWorkbench", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ops review cleanup" })
+        screen.getByRole("button", { name: /Ops review cleanup/i })
       ).toBeInTheDocument();
     });
 
@@ -173,10 +173,10 @@ describe("WebWorkbench", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Ops review cleanup" })
+        screen.getByRole("button", { name: /Ops review cleanup/i })
       ).toBeInTheDocument();
       expect(
-        screen.queryByRole("heading", { name: "Review browser filters" })
+        screen.queryByRole("button", { name: /Review browser filters/i })
       ).not.toBeInTheDocument();
     });
 
@@ -184,10 +184,10 @@ describe("WebWorkbench", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Review browser filters" })
+        screen.getByRole("button", { name: /Review browser filters/i })
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: "Ops review cleanup" })
+        screen.getByRole("button", { name: /Ops review cleanup/i })
       ).toBeInTheDocument();
     });
   });
@@ -306,5 +306,73 @@ describe("WebWorkbench", () => {
     });
 
     expect(screen.getByText("Select a task to inspect its latest browser-ready summary.")).toBeInTheDocument();
+  });
+
+  it("preserves selection when filters hide the selected task", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        workspaceId: "ws-web",
+        cursor: "cursor-4",
+        tasks: [
+          {
+            id: "task-1",
+            workspaceId: "ws-web",
+            title: "Review browser filters",
+            priority: "A",
+            status: "doing",
+            pinned: true,
+            sortIndex: 10,
+            assigneeId: "user-1",
+            assigneeName: "Alex",
+            versionId: "v1",
+            versionName: "Launch Board",
+            attachmentCount: 2,
+            hasAlert: false,
+            updatedAt: "2026-05-14T08:00:00.000Z"
+          },
+          {
+            id: "task-2",
+            workspaceId: "ws-web",
+            title: "Ops review cleanup",
+            priority: "B",
+            status: "todo",
+            pinned: false,
+            sortIndex: 20,
+            assigneeId: "user-2",
+            assigneeName: "Mina",
+            versionId: "v2",
+            versionName: "Ops Review",
+            attachmentCount: 0,
+            hasAlert: false,
+            updatedAt: "2026-05-13T08:00:00.000Z"
+          }
+        ]
+      })
+    });
+
+    render(<WebWorkbench />);
+
+    await screen.findByRole("button", { name: /Review browser filters/i });
+
+    const firstTask = screen.getByRole("button", { name: /Review browser filters/i });
+    const secondTask = screen.getByRole("button", { name: /Ops review cleanup/i });
+
+    fireEvent.click(secondTask);
+
+    await waitFor(() => {
+      expect(secondTask).toHaveAttribute("aria-pressed", "true");
+      expect(firstTask).toHaveAttribute("aria-pressed", "false");
+    });
+
+    const versionsRegion = screen.getByRole("region", { name: "Versions" });
+    fireEvent.click(within(versionsRegion).getByText("Launch Board"));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: /Ops review cleanup/i })
+      ).not.toBeInTheDocument();
+      expect(firstTask).toHaveAttribute("aria-pressed", "false");
+    });
   });
 });

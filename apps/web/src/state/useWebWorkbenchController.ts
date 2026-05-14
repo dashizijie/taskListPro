@@ -166,7 +166,7 @@ export function useWebWorkbenchController() {
   }, [browserFilteredTasks, quickFilter]);
 
   useEffect(() => {
-    if (filteredTasks.length === 0) {
+    if (tasks.length === 0) {
       setSelectedTaskId(null);
       return;
     }
@@ -174,14 +174,18 @@ export function useWebWorkbenchController() {
     setSelectedTaskId((currentSelectedTaskId) => {
       if (
         currentSelectedTaskId &&
-        filteredTasks.some((task) => task.id === currentSelectedTaskId)
+        tasks.some((task) => task.id === currentSelectedTaskId)
       ) {
         return currentSelectedTaskId;
       }
 
+      if (filteredTasks.length === 0) {
+        return null;
+      }
+
       return filteredTasks[0]?.id ?? null;
     });
-  }, [filteredTasks]);
+  }, [filteredTasks, tasks]);
 
   const quickFilters = useMemo(
     () => buildQuickFilters(browserFilteredTasks),
@@ -189,8 +193,8 @@ export function useWebWorkbenchController() {
   );
   const versionOptions = useMemo(() => buildVersionOptions(tasks), [tasks]);
   const selectedTask = useMemo(
-    () => filteredTasks.find((task) => task.id === selectedTaskId) ?? null,
-    [filteredTasks, selectedTaskId]
+    () => tasks.find((task) => task.id === selectedTaskId) ?? null,
+    [selectedTaskId, tasks]
   );
 
   return {
