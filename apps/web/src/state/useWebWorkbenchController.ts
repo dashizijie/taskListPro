@@ -6,7 +6,7 @@ import {
   loadWorkbenchPrefs,
   saveWorkbenchPrefs
 } from "../lib/workspacePrefs";
-import { filterTasks } from "../../../../packages/core/src/index";
+import { filterTasks } from "@tasklist/core";
 
 export type QuickFilterId = "all" | "pinned" | "alerts" | "unassigned";
 

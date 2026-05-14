@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
 import { WebWorkbench } from "./WebWorkbench";
+import { filterTasks } from "@tasklist/core";
 
 describe("WebWorkbench", () => {
   const fetchMock = vi.fn();
@@ -89,5 +90,36 @@ describe("WebWorkbench", () => {
     expect(
       within(container).getByRole("region", { name: "Task list" })
     ).toBeInTheDocument();
+  });
+
+  it("resolves the shared core package import at runtime", () => {
+    expect(
+      filterTasks(
+        [
+          {
+            id: "task-1",
+            workspaceId: "ws-web",
+            title: "Review browser filters",
+            priority: "A",
+            status: "doing",
+            pinned: false,
+            sortIndex: 10,
+            assigneeId: "user-1",
+            assigneeName: "Alex",
+            versionId: null,
+            versionName: null,
+            attachmentCount: 0,
+            hasAlert: false,
+            updatedAt: "2026-05-14T08:00:00.000Z"
+          }
+        ],
+        {
+          onlyMine: true,
+          search: "browser",
+          versionId: null,
+          currentAssigneeId: "user-1"
+        }
+      )
+    ).toHaveLength(1);
   });
 });
