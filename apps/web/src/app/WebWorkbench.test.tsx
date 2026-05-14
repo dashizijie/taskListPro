@@ -1,4 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
@@ -13,6 +20,7 @@ describe("WebWorkbench", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.unstubAllGlobals();
     fetchMock.mockReset();
     localStorage.clear();
@@ -84,6 +92,102 @@ describe("WebWorkbench", () => {
       await screen.findByRole("heading", { name: "Review browser filters" })
     ).toBeInTheDocument();
     expect(await within(versionsRegion).findByText("Launch Board")).toBeInTheDocument();
+  });
+
+  it("filters the task list through quick filters and version controls", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        workspaceId: "ws-web",
+        cursor: "cursor-2",
+        tasks: [
+          {
+            id: "task-1",
+            workspaceId: "ws-web",
+            title: "Review browser filters",
+            priority: "A",
+            status: "doing",
+            pinned: true,
+            sortIndex: 10,
+            assigneeId: "user-1",
+            assigneeName: "Alex",
+            versionId: "v1",
+            versionName: "Launch Board",
+            attachmentCount: 2,
+            hasAlert: false,
+            updatedAt: "2026-05-14T08:00:00.000Z"
+          },
+          {
+            id: "task-2",
+            workspaceId: "ws-web",
+            title: "Ops review cleanup",
+            priority: "B",
+            status: "todo",
+            pinned: false,
+            sortIndex: 20,
+            assigneeId: "user-2",
+            assigneeName: "Mina",
+            versionId: "v2",
+            versionName: "Ops Review",
+            attachmentCount: 0,
+            hasAlert: false,
+            updatedAt: "2026-05-13T08:00:00.000Z"
+          }
+        ]
+      })
+    });
+
+    render(<WebWorkbench />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Review browser filters" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Ops review cleanup" })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: /Pinned/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Review browser filters" })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Ops review cleanup" })
+      ).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("radio", { name: /All tasks/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ops review cleanup" })
+      ).toBeInTheDocument();
+    });
+
+    const versionsRegion = screen.getByRole("region", { name: "Versions" });
+
+    fireEvent.click(within(versionsRegion).getByText("Ops Review"));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Ops review cleanup" })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Review browser filters" })
+      ).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(within(versionsRegion).getByText("All versions"));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Review browser filters" })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Ops review cleanup" })
+      ).toBeInTheDocument();
+    });
   });
 
   it("is rendered by App", () => {
