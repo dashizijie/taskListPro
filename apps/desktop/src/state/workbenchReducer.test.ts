@@ -20,13 +20,32 @@ describe("workbenchReducer", () => {
   });
 
   it("selects a task without opening the drawer", () => {
-    const firstTaskId = initialWorkbenchState.tasks[0]?.id;
+    const stateWithTask = {
+      ...initialWorkbenchState,
+      tasks: [
+        {
+          id: "task-1",
+          workspaceId: "ws-desktop",
+          title: "Reducer task",
+          priority: "C" as const,
+          status: "todo" as const,
+          pinned: false,
+          sortIndex: 0,
+          assigneeId: "me",
+          assigneeName: "Me",
+          versionId: null,
+          versionName: null,
+          attachmentCount: 0,
+          hasAlert: false,
+          updatedAt: "2026-05-14T10:00:00.000Z"
+        }
+      ]
+    };
+    const firstTaskId = stateWithTask.tasks[0]?.id ?? "";
 
-    expect(firstTaskId).toBeDefined();
-
-    const next = workbenchReducer(initialWorkbenchState, {
+    const next = workbenchReducer(stateWithTask, {
       type: "task/select",
-      taskId: firstTaskId ?? ""
+      taskId: firstTaskId
     });
 
     expect(next.selectedTaskId).toBe(firstTaskId);

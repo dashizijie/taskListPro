@@ -4,12 +4,13 @@ import { describe, expect, it } from "vitest";
 import { AppShell } from "./AppShell";
 
 describe("AppShell", () => {
-  it("renders the top-level workbench controls", () => {
+  it("renders the top-level workbench controls and a runtime sync label", () => {
     render(<AppShell />);
 
     expect(
       screen.getByRole("button", { name: "Workspace context" })
     ).toBeInTheDocument();
+    expect(screen.getByText("连接中")).toBeInTheDocument();
     expect(
       screen.getByPlaceholderText("Add a task and press Enter")
     ).toBeInTheDocument();

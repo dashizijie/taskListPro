@@ -1,23 +1,50 @@
-import { useEffect, useMemo, useReducer, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { QuickEntryBar } from "../components/QuickEntryBar";
 import { StatusCorner } from "../components/StatusCorner";
 import { TaskDetailDrawer } from "../components/TaskDetailDrawer";
 import { TaskList } from "../components/TaskList";
 import { ToolbarFilters } from "../components/ToolbarFilters";
+import { fetchSnapshot, pushDirtyTasks } from "../lib/cloudSyncClient";
 import {
-  initialWorkbenchState,
-  workbenchReducer
-} from "../state/workbenchReducer";
+  createDesktopDatabase,
+  createLazySqlExecutor,
+  createMemorySqlExecutor,
+  openTauriSqlExecutor
+} from "../lib/database";
+import { createSyncEngine } from "../lib/syncEngine";
+import { useWorkbenchController } from "../state/useWorkbenchController";
 import "../styles/tokens.css";
 import "../styles/workbench.css";
 
+const isTestEnvironment = typeof process !== "undefined" && process.env.NODE_ENV === "test";
+const database = createDesktopDatabase(
+  isTestEnvironment
+    ? createMemorySqlExecutor()
+    : createLazySqlExecutor(openTauriSqlExecutor)
+);
+const syncEngine = createSyncEngine({
+  database,
+  fetchSnapshot,
+  pushDirtyTasks,
+  now: () => new Date().toISOString()
+});
+
 export function AppShell() {
-  const [state, dispatch] = useReducer(
-    workbenchReducer,
-    initialWorkbenchState
-  );
+  const controller = useWorkbenchController({
+    workspaceId: "ws-desktop",
+    workspaceName: "Design Lab",
+    database,
+    syncWorkspace: (workspaceId) => syncEngine.syncWorkspace(workspaceId),
+    now: () => new Date().toISOString()
+  });
   const quickEntryRef = useRef<HTMLInputElement | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [search, setSearch] = useState("");
+  const [versionFilter, setVersionFilter] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -44,20 +71,28 @@ export function AppShell() {
     };
   }, []);
 
+  const state = controller.state;
+
   const visibleTasks = useMemo(() => {
     return state.tasks.filter((task) => {
-      const matchesMine = !state.onlyMine || task.assigneeName === "Me";
+      const matchesMine = !onlyMine || task.assigneeName === "Me";
       const matchesSearch =
-        state.search.length === 0 ||
-        task.title.toLowerCase().includes(state.search.toLowerCase());
+        search.length === 0 ||
+        task.title.toLowerCase().includes(search.toLowerCase());
       const matchesVersion =
-        state.versionFilter === null || task.versionName === state.versionFilter;
+        versionFilter === null || task.versionName === versionFilter;
 
       return matchesMine && matchesSearch && matchesVersion;
     });
-  }, [state.onlyMine, state.search, state.tasks, state.versionFilter]);
+  }, [onlyMine, search, state.tasks, versionFilter]);
   const selectedTask =
-    state.tasks.find((task) => task.id === state.selectedTaskId) ?? null;
+    state.tasks.find((task) => task.id === selectedTaskId) ?? null;
+
+  useEffect(() => {
+    if (!selectedTaskId && state.tasks.length > 0) {
+      setSelectedTaskId(state.tasks[0]?.id ?? null);
+    }
+  }, [selectedTaskId, state.tasks]);
 
   return (
     <div className="workbench">
@@ -67,49 +102,45 @@ export function AppShell() {
           channel={state.channel}
           health={state.health}
           syncLabel={state.syncLabel}
+          syncDetails={state.syncDetails}
         />
         <QuickEntryBar
           ref={quickEntryRef}
-          value={state.draftTitle}
-          onChange={(value) => dispatch({ type: "draft/setTitle", value })}
+          value={draftTitle}
+          onChange={setDraftTitle}
           onSubmit={() => {
-            const title = state.draftTitle.trim();
+            const title = draftTitle.trim();
 
             if (title.length > 0) {
-              dispatch({ type: "task/create", title });
+              void controller.actions.createTask(title);
+              setDraftTitle("");
             }
           }}
         />
         <ToolbarFilters
-          onlyMine={state.onlyMine}
-          search={state.search}
-          versionFilter={state.versionFilter}
-          onOnlyMineChange={(value) =>
-            dispatch({ type: "filter/toggleOnlyMine", value })
-          }
-          onSearchChange={(value) =>
-            dispatch({ type: "filter/setSearch", value })
-          }
-          onVersionFilterChange={(value) =>
-            dispatch({ type: "filter/setVersion", value })
-          }
+          onlyMine={onlyMine}
+          search={search}
+          versionFilter={versionFilter}
+          onOnlyMineChange={setOnlyMine}
+          onSearchChange={setSearch}
+          onVersionFilterChange={setVersionFilter}
         />
       </header>
 
       <main className="workbench__body">
         <TaskList
-          selectedTaskId={state.selectedTaskId}
+          selectedTaskId={selectedTaskId}
           tasks={visibleTasks}
-          onOpenDrawer={() => dispatch({ type: "drawer/setOpen", value: true })}
-          onSelect={(taskId) => dispatch({ type: "task/select", taskId })}
-          onTitleChange={(taskId, title) =>
-            dispatch({ type: "task/updateTitle", taskId, title })
-          }
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onSelect={(taskId) => setSelectedTaskId(taskId)}
+          onTitleChange={(taskId, title) => {
+            void controller.actions.updateTaskTitle(taskId, title);
+          }}
         />
         <TaskDetailDrawer
-          isOpen={state.drawerOpen}
+          isOpen={drawerOpen}
           task={selectedTask}
-          onClose={() => dispatch({ type: "drawer/setOpen", value: false })}
+          onClose={() => setDrawerOpen(false)}
         />
       </main>
     </div>

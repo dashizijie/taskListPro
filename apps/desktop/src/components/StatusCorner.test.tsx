@@ -7,10 +7,15 @@ describe("StatusCorner", () => {
   it("renders sync detail content on hover", () => {
     render(
       <StatusCorner
-        channel="LAN"
-        health="warning"
-        syncLabel="Offline pending"
         workspaceName="Design Lab"
+        channel="CLOUD"
+        health="healthy"
+        syncLabel="已同步"
+        syncDetails={{
+          pendingMutations: 2,
+          lastSyncAt: "2026-05-14T14:05:00.000Z",
+          lastSyncError: null
+        }}
       />
     );
 
@@ -19,6 +24,7 @@ describe("StatusCorner", () => {
     );
 
     expect(screen.getByText("Pending mutations")).toBeInTheDocument();
-    expect(screen.getByText("Connection")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByText("Connection").nextElementSibling).toHaveTextContent("CLOUD");
   });
 });

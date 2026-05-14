@@ -1,17 +1,21 @@
 import { useState } from "react";
 
+import type { WorkbenchSyncDetails } from "../domain/types";
+
 interface StatusCornerProps {
   workspaceName: string;
   channel: "LOCAL" | "LAN" | "CLOUD";
   health: "healthy" | "warning" | "error";
   syncLabel: string;
+  syncDetails: WorkbenchSyncDetails;
 }
 
 export function StatusCorner({
   workspaceName,
   channel,
   health,
-  syncLabel
+  syncLabel,
+  syncDetails
 }: StatusCornerProps) {
   const [open, setOpen] = useState(false);
 
@@ -39,11 +43,11 @@ export function StatusCorner({
         <section className="status-hover-card">
           <div className="status-hover-card__row">
             <span>Last sync</span>
-            <strong>09:41</strong>
+            <strong>{syncDetails.lastSyncAt ?? "Never"}</strong>
           </div>
           <div className="status-hover-card__row">
             <span>Pending mutations</span>
-            <strong>0</strong>
+            <strong>{syncDetails.pendingMutations}</strong>
           </div>
           <div className="status-hover-card__row">
             <span>Connection</span>

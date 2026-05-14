@@ -1,6 +1,5 @@
 import type { TaskRecord } from "@tasklist/core";
 
-import { mockWorkbenchState } from "../domain/mockData";
 import type { WorkbenchState } from "../domain/types";
 
 export type WorkbenchAction =
@@ -13,7 +12,24 @@ export type WorkbenchAction =
   | { type: "filter/setVersion"; value: string | null }
   | { type: "drawer/setOpen"; value: boolean };
 
-export const initialWorkbenchState: WorkbenchState = mockWorkbenchState;
+export const initialWorkbenchState: WorkbenchState = {
+  workspaceName: "Design Lab",
+  channel: "LOCAL",
+  health: "healthy",
+  syncLabel: "连接中",
+  syncDetails: {
+    pendingMutations: 0,
+    lastSyncAt: null,
+    lastSyncError: null
+  },
+  draftTitle: "",
+  search: "",
+  onlyMine: false,
+  selectedTaskId: null,
+  drawerOpen: false,
+  versionFilter: null,
+  tasks: []
+};
 
 function createTask(title: string): TaskRecord {
   return {
