@@ -175,10 +175,6 @@ export function useWebWorkbenchController() {
   );
   const versionOptions = useMemo(() => buildVersionOptions(tasks), [tasks]);
 
-  async function handleCreateTaskStub() {
-    return Promise.resolve();
-  }
-
   return {
     workspaceId: DEFAULT_WORKSPACE_ID,
     currentAssigneeId: DEFAULT_ASSIGNEE_ID,
@@ -196,7 +192,6 @@ export function useWebWorkbenchController() {
     setOnlyMine,
     setSearch,
     setVersionId,
-    setQuickFilter,
-    onCreateTask: handleCreateTaskStub
+    setQuickFilter
   };
 }

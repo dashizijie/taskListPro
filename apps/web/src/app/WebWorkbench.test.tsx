@@ -52,6 +52,9 @@ describe("WebWorkbench", () => {
     expect(
       within(banner).getByRole("heading", { name: "Web task workbench" })
     ).toBeInTheDocument();
+    expect(
+      within(banner).queryByRole("button", { name: "New draft" })
+    ).not.toBeInTheDocument();
 
     expect(
       screen.getByRole("checkbox", { name: "Only my tasks" })

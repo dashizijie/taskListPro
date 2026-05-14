@@ -15,7 +15,6 @@ export function WebWorkbench() {
         syncMessage={controller.syncMessage}
         taskCount={controller.taskCount}
         totalTaskCount={controller.totalTaskCount}
-        onCreateTask={controller.onCreateTask}
       />
 
       <div className="workbench" aria-label="Task workspace">

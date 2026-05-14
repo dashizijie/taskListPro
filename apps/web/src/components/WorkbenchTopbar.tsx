@@ -6,15 +6,13 @@ interface WorkbenchTopbarProps {
   syncMessage: string;
   taskCount: number;
   totalTaskCount: number;
-  onCreateTask: () => void | Promise<void>;
 }
 
 export function WorkbenchTopbar({
   syncStatus,
   syncMessage,
   taskCount,
-  totalTaskCount,
-  onCreateTask
+  totalTaskCount
 }: WorkbenchTopbarProps) {
   return (
     <header className="topbar" role="banner" aria-label="Web task workbench">
@@ -36,18 +34,8 @@ export function WorkbenchTopbar({
 
         <div className="topbar__actions">
           <SyncStatusIndicator status={syncStatus} message={syncMessage} />
-          <button
-            type="button"
-            className="topbar__action"
-            onClick={() => {
-              void onCreateTask();
-            }}
-          >
-            New draft
-          </button>
         </div>
       </div>
     </header>
   );
 }
-
