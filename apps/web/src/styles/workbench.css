@@ -436,6 +436,7 @@
 .detail-panel__header,
 .detail-panel__sections,
 .detail-panel__section,
+.detail-panel__edit-form,
 .attachment-section {
   display: grid;
   gap: 10px;
@@ -510,6 +511,45 @@
   gap: 10px;
 }
 
+.detail-panel__field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.detail-panel__field {
+  display: grid;
+  gap: 6px;
+  color: var(--wb-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.detail-panel__field input,
+.detail-panel__field select {
+  width: 100%;
+  border: 1px solid rgba(92, 72, 52, 0.16);
+  border-radius: var(--wb-radius-md);
+  background: rgba(255, 252, 248, 0.92);
+  color: var(--wb-text);
+  font: inherit;
+  letter-spacing: 0;
+  padding: 0.72rem 0.78rem;
+  text-transform: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.detail-panel__field input:focus,
+.detail-panel__field select:focus {
+  border-color: var(--wb-line-strong);
+  box-shadow: 0 0 0 3px rgba(125, 91, 58, 0.12);
+  outline: none;
+}
+
 .detail-panel__action {
   padding: 0.65rem 0.8rem;
   border-radius: 999px;
@@ -526,6 +566,13 @@
 .detail-panel__action:hover {
   transform: translateY(-1px);
   border-color: var(--wb-line-strong);
+}
+
+.detail-panel__action--primary {
+  justify-self: start;
+  background: var(--wb-text);
+  border-color: var(--wb-text);
+  color: var(--wb-paper);
 }
 
 .detail-panel__action--secondary {

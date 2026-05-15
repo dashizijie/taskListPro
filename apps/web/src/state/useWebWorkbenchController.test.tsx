@@ -84,6 +84,26 @@ function ControllerHarness() {
         RefreshDirectory
       </button>
       <button onClick={() => void controller.createTask("并发新任务")}>CreateTask</button>
+      <button
+        onClick={() =>
+          void controller.updateTaskDetails("task-1", {
+            title: "已编辑的浏览器任务",
+            priority: "S",
+            status: "doing"
+          })
+        }
+      >
+        UpdateTaskDetails
+      </button>
+      <button
+        onClick={() =>
+          void controller.updateTaskDetails("task-1", {
+            title: "   "
+          })
+        }
+      >
+        UpdateBlankTitle
+      </button>
       <button onClick={() => void controller.assignToCurrentUser("task-1")}>AssignSelf</button>
       <button
         onClick={() =>
@@ -128,7 +148,7 @@ function ControllerHarness() {
         <span key={target.id}>{`${target.id}:${target.name}`}</span>
       ))}
       {controller.tasks.map((task) => (
-        <span key={task.id}>{`${task.id}:${task.assigneeId ?? "none"}:${task.assigneeName ?? "none"}`}</span>
+        <span key={task.id}>{`${task.id}:${task.title}:${task.priority}:${task.status}:${task.assigneeId ?? "none"}:${task.assigneeName ?? "none"}`}</span>
       ))}
     </div>
   );
@@ -181,7 +201,7 @@ describe("useWebWorkbenchController", () => {
     fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
 
     await waitFor(() => {
-      expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
+      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")).toBeInTheDocument();
     });
 
     expect(screen.getByText("error")).toBeInTheDocument();
@@ -204,7 +224,7 @@ describe("useWebWorkbenchController", () => {
     fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
 
     await waitFor(() => {
-      expect(screen.getByText("task-1:browser-self-9:当前账号")).toBeInTheDocument();
+      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:browser-self-9:当前账号")).toBeInTheDocument();
     });
 
     expect(pushTaskUpsertMock).toHaveBeenCalledWith(
@@ -229,13 +249,13 @@ describe("useWebWorkbenchController", () => {
 
     await waitFor(() => {
       expect(screen.getByText("loading")).toBeInTheDocument();
-      expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
+      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
 
     expect(pushTaskUpsertMock).not.toHaveBeenCalled();
-    expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
+    expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")).toBeInTheDocument();
 
     resolveTargets([createCurrentTarget({ id: "browser-self-9" })]);
 
@@ -337,7 +357,7 @@ describe("useWebWorkbenchController", () => {
 
     await waitFor(() => {
       expect(screen.getByText("assignment-busy")).toBeInTheDocument();
-      expect(screen.getByText("task-1:user-current-7:当前账号")).toBeInTheDocument();
+      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:user-current-7:当前账号")).toBeInTheDocument();
     });
 
     expect(pushTaskUpsertMock).toHaveBeenCalledTimes(1);
@@ -424,7 +444,64 @@ describe("useWebWorkbenchController", () => {
     fireEvent.click(screen.getByRole("button", { name: "ClearAssignee" }));
 
     expect(pushTaskUpsertMock).not.toHaveBeenCalled();
-    expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
+    expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")).toBeInTheDocument();
     expect(screen.getByText("assignment-idle")).toBeInTheDocument();
+  });
+
+  it("optimistically updates editable task fields and syncs the changed task", async () => {
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "UpdateTaskDetails" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("task-1:已编辑的浏览器任务:S:doing:none:none")
+      ).toBeInTheDocument();
+    });
+
+    expect(pushTaskUpsertMock).toHaveBeenCalledWith(
+      undefined,
+      "ws-web",
+      expect.objectContaining({
+        id: "task-1",
+        title: "已编辑的浏览器任务",
+        priority: "S",
+        status: "doing"
+      })
+    );
+  });
+
+  it("rolls back editable task field changes when the Cloud upsert fails", async () => {
+    pushTaskUpsertMock.mockRejectedValueOnce(new Error("boom"));
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "UpdateTaskDetails" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("任务同步失败")).toBeInTheDocument();
+  });
+
+  it("does not update a task title to a blank value", async () => {
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "UpdateBlankTitle" }));
+
+    expect(pushTaskUpsertMock).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")
+    ).toBeInTheDocument();
   });
 });

@@ -1,5 +1,11 @@
-import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
-import { formatAssigneeName } from "@tasklist/core";
+import type {
+  AssignmentTarget,
+  TaskPriority,
+  TaskRecord,
+  TaskStatus
+} from "@tasklist/core";
+import { TASK_PRIORITIES, TASK_STATUSES, formatAssigneeName } from "@tasklist/core";
+import { useEffect, useState } from "react";
 
 import { TaskAttachmentSection } from "./TaskAttachmentSection";
 
@@ -10,10 +16,19 @@ interface TaskDetailPanelProps {
   assignmentMessage: string | null;
   assignmentDisabled: boolean;
   currentUserAssignmentDisabled: boolean;
+  taskDetailsDisabled: boolean;
   onAssignToCurrentUser: (taskId: string) => void;
   onAssignTask: (taskId: string, target: AssignmentTarget) => void;
   onClearTaskAssignee: (taskId: string) => void;
   onRetryAssignmentDirectory: () => void;
+  onUpdateTaskDetails: (
+    taskId: string,
+    details: {
+      title: string;
+      priority: TaskPriority;
+      status: TaskStatus;
+    }
+  ) => void;
 }
 
 function formatUpdatedAt(updatedAt: string) {
@@ -32,6 +47,13 @@ const statusLabels = {
   accepted: "已验收"
 } as const;
 
+const priorityLabels: Record<TaskPriority, string> = {
+  S: "S",
+  A: "A",
+  B: "B",
+  C: "C"
+};
+
 export function TaskDetailPanel({
   task,
   assignmentTargets,
@@ -39,15 +61,26 @@ export function TaskDetailPanel({
   assignmentMessage,
   assignmentDisabled,
   currentUserAssignmentDisabled,
+  taskDetailsDisabled,
   onAssignToCurrentUser,
   onAssignTask,
   onClearTaskAssignee,
-  onRetryAssignmentDirectory
+  onRetryAssignmentDirectory,
+  onUpdateTaskDetails
 }: TaskDetailPanelProps) {
+  const [titleDraft, setTitleDraft] = useState(task?.title ?? "");
+  const [priorityDraft, setPriorityDraft] = useState<TaskPriority>(task?.priority ?? "B");
+  const [statusDraft, setStatusDraft] = useState<TaskStatus>(task?.status ?? "todo");
   const selectableTargets = assignmentTargets.filter((target) => !target.isCurrent);
   const showDirectoryError = assignmentState === "error";
   const showLoadingState = assignmentState === "loading";
   const hasVisibleDirectoryTargets = selectableTargets.length > 0;
+
+  useEffect(() => {
+    setTitleDraft(task?.title ?? "");
+    setPriorityDraft(task?.priority ?? "B");
+    setStatusDraft(task?.status ?? "todo");
+  }, [task?.id, task?.priority, task?.status, task?.title]);
 
   if (!task) {
     return (
@@ -63,6 +96,14 @@ export function TaskDetailPanel({
       </aside>
     );
   }
+
+  const normalizedTitleDraft = titleDraft.trim();
+  const hasDetailChanges =
+    normalizedTitleDraft !== task.title ||
+    priorityDraft !== task.priority ||
+    statusDraft !== task.status;
+  const isDetailSaveDisabled =
+    taskDetailsDisabled || !hasDetailChanges || normalizedTitleDraft.length === 0;
 
   return (
     <aside
@@ -85,6 +126,86 @@ export function TaskDetailPanel({
       </div>
 
       <div className="detail-panel__sections">
+        <section className="detail-panel__section" aria-labelledby="detail-edit-heading">
+          <form
+            className="detail-panel__edit-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+
+              if (isDetailSaveDisabled) {
+                return;
+              }
+
+              onUpdateTaskDetails(task.id, {
+                title: normalizedTitleDraft,
+                priority: priorityDraft,
+                status: statusDraft
+              });
+            }}
+          >
+            <div className="detail-panel__section-heading">
+              <p className="panel__kicker">编辑</p>
+              <h3 id="detail-edit-heading" className="detail-panel__subheading">
+                任务属性
+              </h3>
+            </div>
+
+            <label className="detail-panel__field">
+              <span>任务标题</span>
+              <input
+                type="text"
+                value={titleDraft}
+                disabled={taskDetailsDisabled}
+                onChange={(event) => setTitleDraft(event.target.value)}
+              />
+            </label>
+
+            <div className="detail-panel__field-grid">
+              <label className="detail-panel__field">
+                <span>任务优先级</span>
+                <select
+                  value={priorityDraft}
+                  disabled={taskDetailsDisabled}
+                  onChange={(event) => setPriorityDraft(event.target.value as TaskPriority)}
+                >
+                  {TASK_PRIORITIES.map((priority) => (
+                    <option key={priority} value={priority}>
+                      {priorityLabels[priority]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="detail-panel__field">
+                <span>任务状态</span>
+                <select
+                  value={statusDraft}
+                  disabled={taskDetailsDisabled}
+                  onChange={(event) => setStatusDraft(event.target.value as TaskStatus)}
+                >
+                  {TASK_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {statusLabels[status]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {normalizedTitleDraft.length === 0 ? (
+              <p className="detail-panel__section-copy">任务标题不能为空</p>
+            ) : null}
+
+            <button
+              type="submit"
+              className="detail-panel__action detail-panel__action--primary"
+              disabled={isDetailSaveDisabled}
+            >
+              保存详情
+            </button>
+          </form>
+        </section>
+
         <section className="detail-panel__section" aria-labelledby="detail-assignment-heading">
           <div className="detail-panel__section-heading">
             <p className="panel__kicker">分配</p>

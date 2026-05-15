@@ -65,10 +65,12 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
         onAssignToCurrentUser={vi.fn()}
         onAssignTask={vi.fn()}
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
       />
     );
 
@@ -89,10 +91,12 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
         onAssignToCurrentUser={vi.fn()}
         onAssignTask={vi.fn()}
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
       />
     );
 
@@ -106,10 +110,12 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
         onAssignToCurrentUser={vi.fn()}
         onAssignTask={vi.fn()}
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
       />
     );
 
@@ -127,10 +133,12 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentMessage="分配更新失败，请重试"
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
         onAssignToCurrentUser={vi.fn()}
         onAssignTask={vi.fn()}
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={onRetry}
+        onUpdateTaskDetails={vi.fn()}
       />
     );
 
@@ -149,10 +157,12 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
         onAssignToCurrentUser={vi.fn()}
         onAssignTask={vi.fn()}
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
       />
     );
 

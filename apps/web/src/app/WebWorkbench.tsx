@@ -8,7 +8,7 @@ import { useWebWorkbenchController } from "../state/useWebWorkbenchController";
 export function WebWorkbench() {
   const controller = useWebWorkbenchController();
   const currentUserAssignmentDisabled =
-    controller.isAssignmentMutating ||
+    controller.isTaskMutating ||
     controller.assignmentState === "loading" ||
     controller.currentAssignmentTarget === null;
 
@@ -51,7 +51,7 @@ export function WebWorkbench() {
             taskCount={controller.taskCount}
             totalTaskCount={controller.totalTaskCount}
             quickFilter={controller.quickFilter}
-            createDisabled={controller.isAssignmentMutating}
+            createDisabled={controller.isTaskMutating}
             onCreateTask={controller.createTask}
           />
           <TaskList
@@ -59,7 +59,7 @@ export function WebWorkbench() {
             selectedTaskId={controller.selectedTaskId}
             onSelectTask={controller.setSelectedTaskId}
             onAssignToCurrentUser={controller.assignToCurrentUser}
-            assignmentDisabled={controller.isAssignmentMutating}
+            assignmentDisabled={controller.isTaskMutating}
             currentUserAssignmentDisabled={currentUserAssignmentDisabled}
           />
         </section>
@@ -69,12 +69,14 @@ export function WebWorkbench() {
           assignmentTargets={controller.assignmentTargets}
           assignmentState={controller.assignmentState}
           assignmentMessage={controller.assignmentMessage}
-          assignmentDisabled={controller.isAssignmentMutating}
+          assignmentDisabled={controller.isTaskMutating}
           currentUserAssignmentDisabled={currentUserAssignmentDisabled}
+          taskDetailsDisabled={controller.isTaskMutating}
           onAssignToCurrentUser={controller.assignToCurrentUser}
           onAssignTask={controller.assignTask}
           onClearTaskAssignee={controller.clearTaskAssignee}
           onRetryAssignmentDirectory={controller.refreshAssignmentDirectory}
+          onUpdateTaskDetails={controller.updateTaskDetails}
         />
       </div>
     </div>

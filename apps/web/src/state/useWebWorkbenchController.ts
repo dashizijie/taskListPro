@@ -1,4 +1,4 @@
-import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
+import type { AssignmentTarget, TaskPriority, TaskRecord, TaskStatus } from "@tasklist/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchWorkspaceSnapshot, pushTaskUpsert } from "../lib/cloudApi";
@@ -25,6 +25,11 @@ export interface VersionOption {
 
 export type SyncStatus = "syncing" | "synced" | "error";
 export type AssignmentState = "loading" | "ready" | "error";
+export type EditableTaskDetails = Partial<{
+  title: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+}>;
 
 const DEFAULT_WORKSPACE_ID = import.meta.env.VITE_WEB_WORKSPACE_ID ?? "ws-web";
 const DEFAULT_ASSIGNEE_ID = import.meta.env.VITE_WEB_ASSIGNEE_ID ?? "user-1";
@@ -163,6 +168,7 @@ export function useWebWorkbenchController() {
     message: string;
   } | null>(null);
   const [assignmentPendingTaskId, setAssignmentPendingTaskId] = useState<string | null>(null);
+  const [taskDetailsPendingTaskId, setTaskDetailsPendingTaskId] = useState<string | null>(null);
   const [onlyMine, setOnlyMine] = useState(initialPrefs.onlyMine);
   const [search, setSearch] = useState(initialPrefs.search);
   const [versionId, setVersionId] = useState<string | null>(initialPrefs.versionId);
@@ -173,7 +179,7 @@ export function useWebWorkbenchController() {
   const selectionPolicyRef = useRef<"preserve-hidden" | "prefer-visible">(
     "preserve-hidden"
   );
-  const assignmentMutationLockRef = useRef<string | null>(null);
+  const taskMutationLockRef = useRef<string | null>(null);
   const currentAssignmentTarget = useMemo(
     () => assignmentTargets.find((target) => target.isCurrent) ?? null,
     [assignmentTargets]
@@ -324,9 +330,11 @@ export function useWebWorkbenchController() {
       ? assignmentMessageState.message
       : null;
   const isAssignmentMutating = assignmentPendingTaskId !== null;
+  const isTaskDetailsMutating = taskDetailsPendingTaskId !== null;
+  const isTaskMutating = taskMutationLockRef.current !== null;
 
   async function createTask(title: string) {
-    if (assignmentMutationLockRef.current !== null) {
+    if (taskMutationLockRef.current !== null) {
       return false;
     }
 
@@ -383,7 +391,7 @@ export function useWebWorkbenchController() {
     taskId: string,
     assignee: { assigneeId: string | null; assigneeName: string | null }
   ) {
-    if (assignmentMutationLockRef.current !== null) {
+    if (taskMutationLockRef.current !== null) {
       return false;
     }
 
@@ -418,7 +426,7 @@ export function useWebWorkbenchController() {
       return false;
     }
 
-    assignmentMutationLockRef.current = taskId;
+    taskMutationLockRef.current = taskId;
 
     const nextSortedTasks = sortTasks(nextTasks);
     const nextVisibleTasks = getVisibleTasks({
@@ -445,13 +453,13 @@ export function useWebWorkbenchController() {
     try {
       await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
       setAssignmentPendingTaskId(null);
-      assignmentMutationLockRef.current = null;
+      taskMutationLockRef.current = null;
       setSyncStatus("synced");
       setSyncMessage("任务已同步到云端");
       return true;
     } catch {
       setAssignmentPendingTaskId(null);
-      assignmentMutationLockRef.current = null;
+      taskMutationLockRef.current = null;
       setTasks(previousTasks);
       setSelectedTaskId(previousSelectedTaskId);
       setSyncStatus("error");
@@ -486,6 +494,98 @@ export function useWebWorkbenchController() {
     return assignTask(taskId, currentAssignmentTarget);
   }
 
+  async function updateTaskDetails(taskId: string, details: EditableTaskDetails) {
+    if (taskMutationLockRef.current !== null) {
+      return false;
+    }
+
+    const currentTask = tasks.find((task) => task.id === taskId);
+
+    if (!currentTask) {
+      return false;
+    }
+
+    const nextTitle =
+      Object.prototype.hasOwnProperty.call(details, "title")
+        ? details.title?.trim() ?? ""
+        : currentTask.title;
+
+    if (!nextTitle) {
+      return false;
+    }
+
+    const nextPriority = details.priority ?? currentTask.priority;
+    const nextStatus = details.status ?? currentTask.status;
+
+    if (
+      currentTask.title === nextTitle &&
+      currentTask.priority === nextPriority &&
+      currentTask.status === nextStatus
+    ) {
+      return true;
+    }
+
+    const previousTasks = tasks;
+    const previousSelectedTaskId = selectedTaskId;
+    const nextTasks = tasks.map((task) =>
+      task.id === taskId
+        ? {
+            ...task,
+            title: nextTitle,
+            priority: nextPriority,
+            status: nextStatus,
+            updatedAt: new Date().toISOString()
+          }
+        : task
+    );
+    const updatedTask = nextTasks.find((task) => task.id === taskId);
+
+    if (!updatedTask) {
+      return false;
+    }
+
+    taskMutationLockRef.current = taskId;
+
+    const nextSortedTasks = sortTasks(nextTasks);
+    const nextVisibleTasks = getVisibleTasks({
+      tasks: nextSortedTasks,
+      onlyMine,
+      search,
+      versionId,
+      quickFilter,
+      currentAssigneeId: currentAssigneeIdForFilters
+    });
+    const nextSelectedTaskId =
+      selectedTaskId === taskId && !nextVisibleTasks.some((task) => task.id === taskId)
+        ? nextVisibleTasks[0]?.id ?? null
+        : selectedTaskId;
+
+    selectionPolicyRef.current = "prefer-visible";
+    setTasks(nextSortedTasks);
+    setSelectedTaskId(nextSelectedTaskId);
+    setTaskDetailsPendingTaskId(taskId);
+    setSyncStatus("syncing");
+    setSyncMessage("正在同步任务详情");
+    setAssignmentMessageState(null);
+
+    try {
+      await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
+      setTaskDetailsPendingTaskId(null);
+      taskMutationLockRef.current = null;
+      setSyncStatus("synced");
+      setSyncMessage("任务已同步到云端");
+      return true;
+    } catch {
+      setTaskDetailsPendingTaskId(null);
+      taskMutationLockRef.current = null;
+      setTasks(previousTasks);
+      setSelectedTaskId(previousSelectedTaskId);
+      setSyncStatus("error");
+      setSyncMessage("任务同步失败");
+      return false;
+    }
+  }
+
   return {
     workspaceId: DEFAULT_WORKSPACE_ID,
     currentAssigneeId: currentAssigneeIdForFilters,
@@ -495,6 +595,9 @@ export function useWebWorkbenchController() {
     assignmentMessage,
     assignmentPendingTaskId,
     isAssignmentMutating,
+    isTaskDetailsMutating,
+    taskDetailsPendingTaskId,
+    isTaskMutating,
     currentAssignmentTarget,
     selectedTaskId,
     selectedTask,
@@ -512,6 +615,7 @@ export function useWebWorkbenchController() {
     assignToCurrentUser,
     assignTask,
     clearTaskAssignee,
+    updateTaskDetails,
     createTask,
     setOnlyMine,
     setSearch,
