@@ -649,6 +649,84 @@ describe("WebWorkbench interactions", () => {
     expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/upsert");
   });
 
+  it("toggles selected task quick state from the right panel and keeps the list in sync", async () => {
+    const deferredUpsert = createDeferredResponse<{
+      ok: boolean;
+      json: () => Promise<{
+        accepted: string[];
+        cursor: string;
+      }>;
+    }>();
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-quick",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "快捷操作任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      })
+      .mockImplementationOnce(() => deferredUpsert.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+
+    const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
+
+    fireEvent.click(within(detailPanel).getByRole("button", { name: "置顶任务" }));
+
+    await waitFor(() => {
+      expect(within(detailPanel).getByText("已置顶")).toBeInTheDocument();
+      expect(getTaskSelectButton("task-1")).toHaveTextContent("已置顶");
+    });
+    expect(screen.getByText("正在同步任务详情")).toBeInTheDocument();
+    expect(within(detailPanel).getByRole("button", { name: "取消置顶" })).toBeDisabled();
+    expect(within(detailPanel).getByRole("button", { name: "标记告警" })).toBeDisabled();
+    expect(within(detailPanel).getByRole("button", { name: "标记完成" })).toBeDisabled();
+
+    deferredUpsert.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-1"],
+        cursor: "cursor-quick-2"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/upsert");
+  });
+
   it("creates a new task from the list header and shows sync feedback", async () => {
     const deferredUpsert = createDeferredResponse<{
       ok: boolean;

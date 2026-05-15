@@ -29,6 +29,8 @@ export type EditableTaskDetails = Partial<{
   title: string;
   priority: TaskPriority;
   status: TaskStatus;
+  pinned: boolean;
+  hasAlert: boolean;
 }>;
 
 const DEFAULT_WORKSPACE_ID = import.meta.env.VITE_WEB_WORKSPACE_ID ?? "ws-web";
@@ -516,11 +518,15 @@ export function useWebWorkbenchController() {
 
     const nextPriority = details.priority ?? currentTask.priority;
     const nextStatus = details.status ?? currentTask.status;
+    const nextPinned = details.pinned ?? currentTask.pinned;
+    const nextHasAlert = details.hasAlert ?? currentTask.hasAlert;
 
     if (
       currentTask.title === nextTitle &&
       currentTask.priority === nextPriority &&
-      currentTask.status === nextStatus
+      currentTask.status === nextStatus &&
+      currentTask.pinned === nextPinned &&
+      currentTask.hasAlert === nextHasAlert
     ) {
       return true;
     }
@@ -534,6 +540,8 @@ export function useWebWorkbenchController() {
             title: nextTitle,
             priority: nextPriority,
             status: nextStatus,
+            pinned: nextPinned,
+            hasAlert: nextHasAlert,
             updatedAt: new Date().toISOString()
           }
         : task

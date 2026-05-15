@@ -104,6 +104,17 @@ function ControllerHarness() {
       >
         UpdateBlankTitle
       </button>
+      <button
+        onClick={() =>
+          void controller.updateTaskDetails("task-1", {
+            pinned: true,
+            hasAlert: true,
+            status: "done"
+          })
+        }
+      >
+        UpdateTaskQuickState
+      </button>
       <button onClick={() => void controller.assignToCurrentUser("task-1")}>AssignSelf</button>
       <button
         onClick={() =>
@@ -148,7 +159,7 @@ function ControllerHarness() {
         <span key={target.id}>{`${target.id}:${target.name}`}</span>
       ))}
       {controller.tasks.map((task) => (
-        <span key={task.id}>{`${task.id}:${task.title}:${task.priority}:${task.status}:${task.assigneeId ?? "none"}:${task.assigneeName ?? "none"}`}</span>
+        <span key={task.id}>{`${task.id}:${task.title}:${task.priority}:${task.status}:${task.assigneeId ?? "none"}:${task.assigneeName ?? "none"}:${String(task.pinned)}:${String(task.hasAlert)}`}</span>
       ))}
     </div>
   );
@@ -201,7 +212,7 @@ describe("useWebWorkbenchController", () => {
     fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
 
     await waitFor(() => {
-      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")).toBeInTheDocument();
+      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")).toBeInTheDocument();
     });
 
     expect(screen.getByText("error")).toBeInTheDocument();
@@ -224,7 +235,7 @@ describe("useWebWorkbenchController", () => {
     fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
 
     await waitFor(() => {
-      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:browser-self-9:当前账号")).toBeInTheDocument();
+      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:browser-self-9:当前账号:false:false")).toBeInTheDocument();
     });
 
     expect(pushTaskUpsertMock).toHaveBeenCalledWith(
@@ -249,13 +260,13 @@ describe("useWebWorkbenchController", () => {
 
     await waitFor(() => {
       expect(screen.getByText("loading")).toBeInTheDocument();
-      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")).toBeInTheDocument();
+      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
 
     expect(pushTaskUpsertMock).not.toHaveBeenCalled();
-    expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")).toBeInTheDocument();
+    expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")).toBeInTheDocument();
 
     resolveTargets([createCurrentTarget({ id: "browser-self-9" })]);
 
@@ -357,7 +368,7 @@ describe("useWebWorkbenchController", () => {
 
     await waitFor(() => {
       expect(screen.getByText("assignment-busy")).toBeInTheDocument();
-      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:user-current-7:当前账号")).toBeInTheDocument();
+      expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:user-current-7:当前账号:false:false")).toBeInTheDocument();
     });
 
     expect(pushTaskUpsertMock).toHaveBeenCalledTimes(1);
@@ -444,7 +455,7 @@ describe("useWebWorkbenchController", () => {
     fireEvent.click(screen.getByRole("button", { name: "ClearAssignee" }));
 
     expect(pushTaskUpsertMock).not.toHaveBeenCalled();
-    expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")).toBeInTheDocument();
+    expect(screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")).toBeInTheDocument();
     expect(screen.getByText("assignment-idle")).toBeInTheDocument();
   });
 
@@ -457,7 +468,7 @@ describe("useWebWorkbenchController", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("task-1:已编辑的浏览器任务:S:doing:none:none")
+        screen.getByText("task-1:已编辑的浏览器任务:S:doing:none:none:false:false")
       ).toBeInTheDocument();
     });
 
@@ -484,7 +495,7 @@ describe("useWebWorkbenchController", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")
+        screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")
       ).toBeInTheDocument();
     });
 
@@ -501,7 +512,32 @@ describe("useWebWorkbenchController", () => {
 
     expect(pushTaskUpsertMock).not.toHaveBeenCalled();
     expect(
-      screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none")
+      screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")
     ).toBeInTheDocument();
+  });
+
+  it("optimistically updates task quick state fields and syncs the changed task", async () => {
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "UpdateTaskQuickState" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("task-1:修正浏览器分配状态:B:done:none:none:true:true")
+      ).toBeInTheDocument();
+    });
+
+    expect(pushTaskUpsertMock).toHaveBeenCalledWith(
+      undefined,
+      "ws-web",
+      expect.objectContaining({
+        id: "task-1",
+        pinned: true,
+        hasAlert: true,
+        status: "done"
+      })
+    );
   });
 });

@@ -505,7 +505,8 @@
   color: var(--wb-text);
 }
 
-.detail-panel__assignment-actions {
+.detail-panel__assignment-actions,
+.detail-panel__quick-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;

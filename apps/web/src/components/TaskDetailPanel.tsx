@@ -9,6 +9,10 @@ import { useEffect, useState } from "react";
 
 import { TaskAttachmentSection } from "./TaskAttachmentSection";
 
+type TaskDetailUpdate = Partial<
+  Pick<TaskRecord, "title" | "priority" | "status" | "pinned" | "hasAlert">
+>;
+
 interface TaskDetailPanelProps {
   task: TaskRecord | null;
   assignmentTargets: AssignmentTarget[];
@@ -21,14 +25,7 @@ interface TaskDetailPanelProps {
   onAssignTask: (taskId: string, target: AssignmentTarget) => void;
   onClearTaskAssignee: (taskId: string) => void;
   onRetryAssignmentDirectory: () => void;
-  onUpdateTaskDetails: (
-    taskId: string,
-    details: {
-      title: string;
-      priority: TaskPriority;
-      status: TaskStatus;
-    }
-  ) => void;
+  onUpdateTaskDetails: (taskId: string, details: TaskDetailUpdate) => void;
 }
 
 function formatUpdatedAt(updatedAt: string) {
@@ -126,6 +123,45 @@ export function TaskDetailPanel({
       </div>
 
       <div className="detail-panel__sections">
+        <section className="detail-panel__section" aria-labelledby="detail-quick-heading">
+          <div className="detail-panel__section-heading">
+            <p className="panel__kicker">快捷操作</p>
+            <h3 id="detail-quick-heading" className="detail-panel__subheading">
+              状态切换
+            </h3>
+          </div>
+          <div className="detail-panel__quick-actions" role="group" aria-label="任务快捷操作">
+            <button
+              type="button"
+              className="detail-panel__action"
+              disabled={taskDetailsDisabled}
+              onClick={() => onUpdateTaskDetails(task.id, { pinned: !task.pinned })}
+            >
+              {task.pinned ? "取消置顶" : "置顶任务"}
+            </button>
+            <button
+              type="button"
+              className="detail-panel__action"
+              disabled={taskDetailsDisabled}
+              onClick={() => onUpdateTaskDetails(task.id, { hasAlert: !task.hasAlert })}
+            >
+              {task.hasAlert ? "取消告警" : "标记告警"}
+            </button>
+            <button
+              type="button"
+              className="detail-panel__action"
+              disabled={taskDetailsDisabled}
+              onClick={() =>
+                onUpdateTaskDetails(task.id, {
+                  status: task.status === "done" ? "todo" : "done"
+                })
+              }
+            >
+              {task.status === "done" ? "恢复待办" : "标记完成"}
+            </button>
+          </div>
+        </section>
+
         <section className="detail-panel__section" aria-labelledby="detail-edit-heading">
           <form
             className="detail-panel__edit-form"

@@ -169,4 +169,39 @@ describe("TaskDetailPanel assignment surface", () => {
     expect((await screen.findAllByText("分配目录暂不可用")).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "Mina" }).length).toBeGreaterThan(0);
   });
+
+  it("renders quick state actions and sends partial detail updates", async () => {
+    const onUpdateTaskDetails = vi.fn();
+
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={onUpdateTaskDetails}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "置顶任务" }));
+    fireEvent.click(screen.getByRole("button", { name: "标记告警" }));
+    fireEvent.click(screen.getByRole("button", { name: "标记完成" }));
+
+    expect(onUpdateTaskDetails).toHaveBeenNthCalledWith(1, "task-1", {
+      pinned: true
+    });
+    expect(onUpdateTaskDetails).toHaveBeenNthCalledWith(2, "task-1", {
+      hasAlert: true
+    });
+    expect(onUpdateTaskDetails).toHaveBeenNthCalledWith(3, "task-1", {
+      status: "done"
+    });
+  });
 });
