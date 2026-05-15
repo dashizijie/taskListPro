@@ -1,7 +1,8 @@
-import type { TaskRecord } from "@tasklist/core";
-import { useEffect, useMemo, useState } from "react";
+import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchWorkspaceSnapshot, pushTaskUpsert } from "../lib/cloudApi";
+import { fetchAssignmentTargets } from "../lib/assignmentDirectoryClient";
 import {
   loadWorkbenchPrefs,
   saveWorkbenchPrefs
@@ -23,6 +24,7 @@ export interface VersionOption {
 }
 
 export type SyncStatus = "syncing" | "synced" | "error";
+export type AssignmentState = "loading" | "ready" | "error";
 
 const DEFAULT_WORKSPACE_ID = import.meta.env.VITE_WEB_WORKSPACE_ID ?? "ws-web";
 const DEFAULT_ASSIGNEE_ID = import.meta.env.VITE_WEB_ASSIGNEE_ID ?? "user-1";
@@ -132,9 +134,31 @@ function buildVersionOptions(tasks: TaskRecord[]): VersionOption[] {
   ];
 }
 
+function getVisibleTasks(input: {
+  tasks: TaskRecord[];
+  onlyMine: boolean;
+  search: string;
+  versionId: string | null;
+  quickFilter: QuickFilterId;
+  currentAssigneeId: string;
+}) {
+  return applyQuickFilter(
+    filterTasks(input.tasks, {
+      onlyMine: input.onlyMine,
+      search: input.search,
+      versionId: input.versionId,
+      currentAssigneeId: input.currentAssigneeId
+    }),
+    input.quickFilter
+  );
+}
+
 export function useWebWorkbenchController() {
   const initialPrefs = loadWorkbenchPrefs(DEFAULT_WORKSPACE_ID);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [assignmentTargets, setAssignmentTargets] = useState<AssignmentTarget[]>([]);
+  const [assignmentState, setAssignmentState] = useState<AssignmentState>("loading");
+  const [assignmentMessage, setAssignmentMessage] = useState<string | null>(null);
   const [onlyMine, setOnlyMine] = useState(initialPrefs.onlyMine);
   const [search, setSearch] = useState(initialPrefs.search);
   const [versionId, setVersionId] = useState<string | null>(initialPrefs.versionId);
@@ -142,6 +166,38 @@ export function useWebWorkbenchController() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("syncing");
   const [syncMessage, setSyncMessage] = useState("正在加载工作区快照");
+  const selectionPolicyRef = useRef<"preserve-hidden" | "prefer-visible">(
+    "preserve-hidden"
+  );
+  const currentAssignmentTarget = useMemo(
+    () => assignmentTargets.find((target) => target.isCurrent) ?? null,
+    [assignmentTargets]
+  );
+  const currentAssigneeIdForFilters =
+    currentAssignmentTarget?.id ?? DEFAULT_ASSIGNEE_ID;
+
+  async function loadAssignmentDirectory(options?: {
+    preserveTargetsOnError?: boolean;
+  }): Promise<boolean> {
+    setAssignmentState("loading");
+    setAssignmentMessage(null);
+
+    try {
+      const fetchedTargets = await fetchAssignmentTargets(undefined, DEFAULT_WORKSPACE_ID);
+      const targets = Array.isArray(fetchedTargets) ? fetchedTargets : [];
+
+      setAssignmentTargets(targets);
+      setAssignmentState("ready");
+      return true;
+    } catch {
+      if (!options?.preserveTargetsOnError) {
+        setAssignmentTargets([]);
+      }
+
+      setAssignmentState("error");
+      return false;
+    }
+  }
 
   useEffect(() => {
     saveWorkbenchPrefs(DEFAULT_WORKSPACE_ID, {
@@ -183,7 +239,21 @@ export function useWebWorkbenchController() {
       }
     }
 
-    void loadSnapshot();
+    async function loadAssignmentDirectoryOnBoot() {
+      const loaded = await loadAssignmentDirectory({
+        preserveTargetsOnError: false
+      });
+
+      if (cancelled) {
+        return;
+      }
+
+      if (!loaded) {
+        setAssignmentTargets([]);
+      }
+    }
+
+    void Promise.all([loadSnapshot(), loadAssignmentDirectoryOnBoot()]);
 
     return () => {
       cancelled = true;
@@ -192,13 +262,15 @@ export function useWebWorkbenchController() {
 
   const browserFilteredTasks = useMemo(
     () =>
-      filterTasks(tasks, {
+      getVisibleTasks({
+        tasks,
         onlyMine,
         search,
         versionId,
-        currentAssigneeId: DEFAULT_ASSIGNEE_ID
+        quickFilter: "all",
+        currentAssigneeId: currentAssigneeIdForFilters
       }),
-    [onlyMine, search, tasks, versionId]
+    [currentAssigneeIdForFilters, onlyMine, search, tasks, versionId]
   );
 
   const filteredTasks = useMemo(() => {
@@ -207,6 +279,7 @@ export function useWebWorkbenchController() {
 
   useEffect(() => {
     if (tasks.length === 0) {
+      selectionPolicyRef.current = "preserve-hidden";
       setSelectedTaskId(null);
       return;
     }
@@ -214,7 +287,11 @@ export function useWebWorkbenchController() {
     setSelectedTaskId((currentSelectedTaskId) => {
       if (
         currentSelectedTaskId &&
-        tasks.some((task) => task.id === currentSelectedTaskId)
+        tasks.some((task) => task.id === currentSelectedTaskId) &&
+        (
+          selectionPolicyRef.current === "preserve-hidden" ||
+          filteredTasks.some((task) => task.id === currentSelectedTaskId)
+        )
       ) {
         return currentSelectedTaskId;
       }
@@ -225,6 +302,7 @@ export function useWebWorkbenchController() {
 
       return filteredTasks[0]?.id ?? null;
     });
+    selectionPolicyRef.current = "preserve-hidden";
   }, [filteredTasks, tasks]);
 
   const quickFilters = useMemo(
@@ -236,7 +314,6 @@ export function useWebWorkbenchController() {
     () => tasks.find((task) => task.id === selectedTaskId) ?? null,
     [selectedTaskId, tasks]
   );
-
   async function createTask(title: string) {
     const normalizedTitle = title.trim();
 
@@ -281,10 +358,109 @@ export function useWebWorkbenchController() {
     }
   }
 
+  async function refreshAssignmentDirectory() {
+    return loadAssignmentDirectory({
+      preserveTargetsOnError: true
+    });
+  }
+
+  async function updateTaskAssignment(
+    taskId: string,
+    assignee: { assigneeId: string | null; assigneeName: string | null }
+  ) {
+    const previousTasks = tasks;
+    const previousSelectedTaskId = selectedTaskId;
+    const nextTasks = tasks.map((task) =>
+      task.id === taskId
+        ? {
+            ...task,
+            assigneeId: assignee.assigneeId,
+            assigneeName: assignee.assigneeName,
+            updatedAt: new Date().toISOString()
+          }
+        : task
+    );
+    const updatedTask = nextTasks.find((task) => task.id === taskId);
+
+    if (!updatedTask) {
+      return false;
+    }
+
+    const nextSortedTasks = sortTasks(nextTasks);
+    const nextVisibleTasks = getVisibleTasks({
+      tasks: nextSortedTasks,
+      onlyMine,
+      search,
+      versionId,
+      quickFilter,
+      currentAssigneeId: currentAssigneeIdForFilters
+    });
+    const nextSelectedTaskId =
+      selectedTaskId === taskId && !nextVisibleTasks.some((task) => task.id === taskId)
+        ? nextVisibleTasks[0]?.id ?? null
+        : selectedTaskId;
+
+    selectionPolicyRef.current = "prefer-visible";
+    setTasks(nextSortedTasks);
+    setSelectedTaskId(nextSelectedTaskId);
+    setSyncStatus("syncing");
+    setSyncMessage("正在同步任务分配");
+    setAssignmentMessage(null);
+
+    try {
+      await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
+      setSyncStatus("synced");
+      setSyncMessage("任务已同步到云端");
+      return true;
+    } catch {
+      setTasks(previousTasks);
+      setSelectedTaskId(previousSelectedTaskId);
+      setSyncStatus("error");
+      setSyncMessage("任务同步失败");
+      setAssignmentMessage("分配更新失败，请重试");
+      return false;
+    }
+  }
+
+  async function assignTask(taskId: string, target: AssignmentTarget) {
+    return updateTaskAssignment(taskId, {
+      assigneeId: target.id,
+      assigneeName: target.name
+    });
+  }
+
+  async function clearTaskAssignee(taskId: string) {
+    return updateTaskAssignment(taskId, {
+      assigneeId: null,
+      assigneeName: null
+    });
+  }
+
+  async function assignToCurrentUser(taskId: string) {
+    const fallbackTarget: AssignmentTarget = {
+      id: DEFAULT_ASSIGNEE_ID,
+      workspaceId: DEFAULT_WORKSPACE_ID,
+      name: "当前账号",
+      kind: "self",
+      source: "cloud",
+      clientType: "web-app",
+      online: true,
+      lastSeenAt: null,
+      isCurrent: true,
+      sortOrder: 0
+    };
+
+    return assignTask(taskId, currentAssignmentTarget ?? fallbackTarget);
+  }
+
   return {
     workspaceId: DEFAULT_WORKSPACE_ID,
-    currentAssigneeId: DEFAULT_ASSIGNEE_ID,
+    currentAssigneeId: currentAssigneeIdForFilters,
     tasks: filteredTasks,
+    assignmentTargets,
+    assignmentState,
+    assignmentMessage,
+    currentAssignmentTarget,
     selectedTaskId,
     selectedTask,
     taskCount: filteredTasks.length,
@@ -297,6 +473,10 @@ export function useWebWorkbenchController() {
     versionOptions,
     syncStatus,
     syncMessage,
+    refreshAssignmentDirectory,
+    assignToCurrentUser,
+    assignTask,
+    clearTaskAssignee,
     createTask,
     setOnlyMine,
     setSearch,

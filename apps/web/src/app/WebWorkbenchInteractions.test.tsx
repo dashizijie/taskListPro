@@ -135,6 +135,13 @@ describe("WebWorkbench interactions", () => {
           ]
         })
       })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      })
       .mockImplementationOnce(() => deferredUpsert.promise);
 
     render(<WebWorkbench />);
@@ -169,7 +176,7 @@ describe("WebWorkbench interactions", () => {
       expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1]?.[0]).toContain("/api/v1/sync/upsert");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/upsert");
   });
 });

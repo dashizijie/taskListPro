@@ -1,0 +1,291 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { AssignmentTarget } from "@tasklist/core";
+import { useWebWorkbenchController } from "./useWebWorkbenchController";
+
+const {
+  fetchWorkspaceSnapshotMock,
+  pushTaskUpsertMock,
+  fetchAssignmentTargetsMock
+} = vi.hoisted(() => ({
+  fetchWorkspaceSnapshotMock: vi.fn(),
+  pushTaskUpsertMock: vi.fn(),
+  fetchAssignmentTargetsMock: vi.fn()
+}));
+
+vi.mock("../lib/cloudApi", () => ({
+  fetchWorkspaceSnapshot: fetchWorkspaceSnapshotMock,
+  pushTaskUpsert: pushTaskUpsertMock
+}));
+
+vi.mock("../lib/assignmentDirectoryClient", () => ({
+  fetchAssignmentTargets: fetchAssignmentTargetsMock
+}));
+
+function createSnapshotTask() {
+  return {
+    id: "task-1",
+    workspaceId: "ws-web",
+    title: "修正浏览器分配状态",
+    priority: "B" as const,
+    status: "todo" as const,
+    pinned: false,
+    sortIndex: 10,
+    assigneeId: null,
+    assigneeName: null,
+    versionId: null,
+    versionName: null,
+    attachmentCount: 0,
+    hasAlert: false,
+    updatedAt: "2026-05-15T08:00:00.000Z"
+  };
+}
+
+function createCurrentTarget(overrides?: Partial<AssignmentTarget>): AssignmentTarget {
+  return {
+    id: "user-current-7",
+    workspaceId: "ws-web",
+    name: "当前账号",
+    kind: "self",
+    source: "cloud",
+    clientType: "web-app",
+    online: true,
+    lastSeenAt: "2026-05-15T08:10:00.000Z",
+    isCurrent: true,
+    sortOrder: 0,
+    ...overrides
+  };
+}
+
+function ControllerHarness() {
+  const controller = useWebWorkbenchController();
+  const [lastRefreshResult, setLastRefreshResult] = useState("no-refresh-result");
+
+  return (
+    <div>
+      <span>{controller.assignmentState}</span>
+      <span>{controller.assignmentMessage ?? "no-assignment-message"}</span>
+      <span>{controller.syncStatus}</span>
+      <span>{controller.syncMessage}</span>
+      <span>{controller.currentAssignmentTarget?.id ?? "no-current-target"}</span>
+      <span>{controller.selectedTaskId ?? "no-selected-task"}</span>
+      <span>{controller.selectedTask?.title ?? "no-selected-task-title"}</span>
+      <span>{lastRefreshResult}</span>
+      <button
+        onClick={async () => {
+          const result = await controller.refreshAssignmentDirectory();
+          setLastRefreshResult(String(result));
+        }}
+      >
+        RefreshDirectory
+      </button>
+      <button onClick={() => void controller.assignToCurrentUser("task-1")}>AssignSelf</button>
+      <button
+        onClick={() =>
+          void controller.assignTask("task-1", {
+            id: "user-2",
+            workspaceId: "ws-web",
+            name: "Mina",
+            kind: "member",
+            source: "cloud",
+            clientType: null,
+            online: true,
+            lastSeenAt: "2026-05-15T08:12:00.000Z",
+            isCurrent: false,
+            sortOrder: 20
+          })
+        }
+      >
+        AssignMina
+      </button>
+      <button
+        onClick={() =>
+          void controller.assignTask("task-2", {
+            id: "user-2",
+            workspaceId: "ws-web",
+            name: "Mina",
+            kind: "member",
+            source: "cloud",
+            clientType: null,
+            online: true,
+            lastSeenAt: "2026-05-15T08:12:00.000Z",
+            isCurrent: false,
+            sortOrder: 20
+          })
+        }
+      >
+        AssignTask2Mina
+      </button>
+      <button onClick={() => void controller.clearTaskAssignee("task-1")}>ClearAssignee</button>
+      <button onClick={() => controller.setQuickFilter("unassigned")}>QuickUnassigned</button>
+      <button onClick={() => controller.setSelectedTaskId("task-2")}>SelectTask2</button>
+      {controller.assignmentTargets.map((target) => (
+        <span key={target.id}>{`${target.id}:${target.name}`}</span>
+      ))}
+      {controller.tasks.map((task) => (
+        <span key={task.id}>{`${task.id}:${task.assigneeId ?? "none"}:${task.assigneeName ?? "none"}`}</span>
+      ))}
+    </div>
+  );
+}
+
+describe("useWebWorkbenchController", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    fetchWorkspaceSnapshotMock.mockReset();
+    pushTaskUpsertMock.mockReset();
+    fetchAssignmentTargetsMock.mockReset();
+
+    fetchWorkspaceSnapshotMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      cursor: "cursor-1",
+      tasks: [createSnapshotTask()]
+    });
+    fetchAssignmentTargetsMock.mockResolvedValue([createCurrentTarget()]);
+    pushTaskUpsertMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      accepted: ["task-1"],
+      cursor: "cursor-2"
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.resetModules();
+  });
+
+  it("loads assignment directory on boot and transitions assignmentState to ready", async () => {
+    render(<ControllerHarness />);
+
+    await waitFor(() => {
+      expect(screen.getByText("ready")).toBeInTheDocument();
+    });
+
+    expect(fetchAssignmentTargetsMock).toHaveBeenCalledWith(undefined, "ws-web");
+    expect(screen.getByText("user-current-7:当前账号")).toBeInTheDocument();
+    expect(screen.getByText("user-current-7")).toBeInTheDocument();
+  });
+
+  it("rolls back optimistic self assignment when the Cloud upsert fails", async () => {
+    pushTaskUpsertMock.mockRejectedValue(new Error("boom"));
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("任务同步失败")).toBeInTheDocument();
+    expect(screen.getByText("分配更新失败，请重试")).toBeInTheDocument();
+  });
+
+  it("assignToCurrentUser prefers the current directory target over the default env assignee id", async () => {
+    fetchAssignmentTargetsMock.mockResolvedValue([
+      createCurrentTarget({
+        id: "browser-self-9",
+        name: "当前账号"
+      })
+    ]);
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-1:browser-self-9:当前账号")).toBeInTheDocument();
+    });
+
+    expect(pushTaskUpsertMock).toHaveBeenCalledWith(
+      undefined,
+      "ws-web",
+      expect.objectContaining({
+        assigneeId: "browser-self-9",
+        assigneeName: "当前账号"
+      })
+    );
+  });
+
+  it("preserves cached directory targets when manual refresh fails and returns false", async () => {
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fetchAssignmentTargetsMock.mockRejectedValueOnce(new Error("offline"));
+
+    fireEvent.click(screen.getByRole("button", { name: "RefreshDirectory" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("false")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("user-current-7:当前账号")).toBeInTheDocument();
+    expect(screen.getByText("no-assignment-message")).toBeInTheDocument();
+  });
+
+  it("clears a stale assignment write error when retrying the directory refresh", async () => {
+    pushTaskUpsertMock.mockRejectedValueOnce(new Error("boom"));
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("分配更新失败，请重试")).toBeInTheDocument();
+    });
+
+    fetchAssignmentTargetsMock.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.click(screen.getByRole("button", { name: "RefreshDirectory" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("false")).toBeInTheDocument();
+      expect(screen.getByText("no-assignment-message")).toBeInTheDocument();
+    });
+  });
+
+  it("reselects the current visible task when assignment removes the selected task from the active view", async () => {
+    fetchWorkspaceSnapshotMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      cursor: "cursor-2",
+      tasks: [
+        createSnapshotTask(),
+        {
+          ...createSnapshotTask(),
+          id: "task-2",
+          title: "只在未分配视图出现的任务",
+          sortIndex: 20
+        }
+      ]
+    });
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "QuickUnassigned" }));
+    fireEvent.click(screen.getByRole("button", { name: "SelectTask2" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-2")).toBeInTheDocument();
+      expect(screen.getByText("只在未分配视图出现的任务")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "AssignTask2Mina" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-1")).toBeInTheDocument();
+      expect(screen.getByText("修正浏览器分配状态")).toBeInTheDocument();
+    });
+  });
+});
