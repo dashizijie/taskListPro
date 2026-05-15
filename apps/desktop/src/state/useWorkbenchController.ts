@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { TaskRecord } from "@tasklist/core";
+import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
 
 import type { WorkbenchState } from "../domain/types";
 import type { DesktopDatabase, PersistedSyncState, PersistedTaskRecord } from "../lib/database";
@@ -13,14 +13,28 @@ export function useWorkbenchController(deps: {
     tasks: PersistedTaskRecord[];
     syncState: PersistedSyncState;
   }>;
+  assignmentDirectoryRepository: {
+    loadCached(workspaceId: string): Promise<AssignmentTarget[]>;
+    refresh(workspaceId: string): Promise<{
+      state: "idle" | "stale";
+      targets: AssignmentTarget[];
+    }>;
+  };
   now: () => string;
 }) {
   const [tasks, setTasks] = useState<PersistedTaskRecord[]>([]);
   const [syncState, setSyncState] = useState<PersistedSyncState | null>(null);
   const [isSyncing, setIsSyncing] = useState(true);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const [assignmentTargets, setAssignmentTargets] = useState<AssignmentTarget[]>([]);
+  const [assignmentDirectoryState, setAssignmentDirectoryState] = useState<
+    "idle" | "loading" | "stale"
+  >("loading");
   const tasksRef = useRef(tasks);
   const syncStateRef = useRef(syncState);
+  const syncWorkspaceRef = useRef(deps.syncWorkspace);
+  const assignmentDirectoryRepositoryRef = useRef(deps.assignmentDirectoryRepository);
+  const nowRef = useRef(deps.now);
   const isMountedRef = useRef(true);
   const syncInFlightRef = useRef<Promise<void> | null>(null);
   const queuedSyncRef = useRef(false);
@@ -32,6 +46,18 @@ export function useWorkbenchController(deps: {
   useEffect(() => {
     syncStateRef.current = syncState;
   }, [syncState]);
+
+  useEffect(() => {
+    syncWorkspaceRef.current = deps.syncWorkspace;
+  }, [deps.syncWorkspace]);
+
+  useEffect(() => {
+    assignmentDirectoryRepositoryRef.current = deps.assignmentDirectoryRepository;
+  }, [deps.assignmentDirectoryRepository]);
+
+  useEffect(() => {
+    nowRef.current = deps.now;
+  }, [deps.now]);
 
   useEffect(() => {
     return () => {
@@ -54,7 +80,7 @@ export function useWorkbenchController(deps: {
         }
 
         try {
-          const synced = await deps.syncWorkspace(deps.workspaceId);
+          const synced = await syncWorkspaceRef.current(deps.workspaceId);
 
           if (isMountedRef.current) {
             setTasks(synced.tasks);
@@ -90,7 +116,20 @@ export function useWorkbenchController(deps: {
     } finally {
       syncInFlightRef.current = null;
     }
-  }, [deps.database, deps.syncWorkspace, deps.workspaceId]);
+  }, [deps.database, deps.workspaceId]);
+
+  const refreshAssignmentDirectory = useCallback(async () => {
+    if (isMountedRef.current) {
+      setAssignmentDirectoryState("loading");
+    }
+
+    const refreshed = await assignmentDirectoryRepositoryRef.current.refresh(deps.workspaceId);
+
+    if (isMountedRef.current) {
+      setAssignmentTargets(refreshed.targets);
+      setAssignmentDirectoryState(refreshed.state);
+    }
+  }, [deps.workspaceId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,14 +139,21 @@ export function useWorkbenchController(deps: {
 
       const localTasks = await deps.database.listTasks(deps.workspaceId);
       const localSyncState = await deps.database.readSyncState(deps.workspaceId);
+      const cachedTargets = await assignmentDirectoryRepositoryRef.current.loadCached(
+        deps.workspaceId
+      );
+
+      tasksRef.current = localTasks;
+      syncStateRef.current = localSyncState;
 
       if (!cancelled) {
         setTasks(localTasks);
         setSyncState(localSyncState);
+        setAssignmentTargets(cachedTargets);
       }
 
       try {
-        await runSync();
+        await Promise.all([runSync(), refreshAssignmentDirectory()]);
       } finally {
         if (!cancelled) {
           setIsBootstrapping(false);
@@ -120,12 +166,39 @@ export function useWorkbenchController(deps: {
     return () => {
       cancelled = true;
     };
-  }, [
-    deps.database,
-    runSync,
-    deps.workspaceId,
-    deps.workspaceName
-  ]);
+  }, [deps.database, runSync, refreshAssignmentDirectory, deps.workspaceId]);
+
+  const updateTaskAssignee = useCallback(
+    async (
+      taskId: string,
+      assignee: { assigneeId: string | null; assigneeName: string | null }
+    ) => {
+      const currentTask = tasksRef.current.find((task) => task.id === taskId);
+
+      if (!currentTask) {
+        return;
+      }
+
+      const updatedTask: PersistedTaskRecord = {
+        ...currentTask,
+        assigneeId: assignee.assigneeId,
+        assigneeName: assignee.assigneeName,
+        dirty: true,
+        updatedAt: nowRef.current()
+      };
+
+      setTasks((currentTasks) =>
+        currentTasks.map((task) => (task.id === taskId ? updatedTask : task))
+      );
+
+      await deps.database.upsertTask(updatedTask, {
+        dirty: true,
+        lastSyncedAt: updatedTask.lastSyncedAt
+      });
+      await runSync();
+    },
+    [deps.database, runSync]
+  );
 
   const actions = useMemo(
     () => ({
@@ -147,7 +220,7 @@ export function useWorkbenchController(deps: {
           versionName: null,
           attachmentCount: 0,
           hasAlert: false,
-          updatedAt: deps.now()
+          updatedAt: nowRef.current()
         };
 
         const persistedTask: PersistedTaskRecord = {
@@ -174,7 +247,7 @@ export function useWorkbenchController(deps: {
           ...currentTask,
           title,
           dirty: true,
-          updatedAt: deps.now()
+          updatedAt: nowRef.current()
         };
 
         setTasks((currentTasks) =>
@@ -186,19 +259,40 @@ export function useWorkbenchController(deps: {
           lastSyncedAt: updatedTask.lastSyncedAt
         });
         await runSync();
+      },
+      async refreshAssignmentDirectory() {
+        await refreshAssignmentDirectory();
+      },
+      async assignTask(taskId: string, target: AssignmentTarget) {
+        await updateTaskAssignee(taskId, {
+          assigneeId: target.id,
+          assigneeName: target.name
+        });
+      },
+      async clearTaskAssignee(taskId: string) {
+        await updateTaskAssignee(taskId, {
+          assigneeId: null,
+          assigneeName: null
+        });
       }
     }),
-    [deps, runSync]
+    [deps, refreshAssignmentDirectory, runSync, updateTaskAssignee]
   );
 
+  const baseState = deriveWorkbenchState({
+    workspaceName: deps.workspaceName,
+    tasks,
+    syncState,
+    isSyncing,
+    isBootstrapping
+  });
+
   return {
-    state: deriveWorkbenchState({
-      workspaceName: deps.workspaceName,
-      tasks,
-      syncState,
-      isSyncing,
-      isBootstrapping
-    }),
+    state: {
+      ...baseState,
+      assignmentTargets,
+      assignmentDirectoryState
+    },
     actions
   };
 }

@@ -11,6 +11,8 @@ import {
   createMemorySqlExecutor,
   openTauriSqlExecutor
 } from "../lib/database";
+import { createAssignmentDirectoryClient } from "../lib/assignmentDirectoryClient";
+import { createAssignmentDirectoryRepository } from "../lib/assignmentDirectoryRepository";
 import { createSyncEngine } from "../lib/syncEngine";
 import { resolveDesktopTransport } from "../lib/syncTransport";
 import { useWorkbenchController } from "../state/useWorkbenchController";
@@ -23,6 +25,11 @@ const desktopSyncTransport = resolveDesktopTransport({
   cloudBaseUrl: getDesktopSyncBaseUrl("VITE_DESKTOP_CLOUD_BASE_URL", "http://localhost:3000"),
   lanBaseUrl: getDesktopSyncBaseUrl("VITE_DESKTOP_LAN_BASE_URL", "http://127.0.0.1:4010")
 });
+const assignmentDirectoryTransportMode = getDesktopSyncTransportMode();
+const assignmentDirectoryBaseUrl =
+  assignmentDirectoryTransportMode === "lan"
+    ? getDesktopSyncBaseUrl("VITE_DESKTOP_LAN_BASE_URL", "http://127.0.0.1:4010")
+    : getDesktopSyncBaseUrl("VITE_DESKTOP_CLOUD_BASE_URL", "http://localhost:3000");
 const database = createDesktopDatabase(
   isTestEnvironment
     ? createMemorySqlExecutor()
@@ -33,6 +40,16 @@ const syncEngine = createSyncEngine({
   transport: desktopSyncTransport,
   now: () => new Date().toISOString()
 });
+const assignmentDirectoryClient = createAssignmentDirectoryClient({
+  baseUrl: assignmentDirectoryBaseUrl,
+  source: assignmentDirectoryTransportMode === "lan" ? "lan" : "cloud"
+});
+const assignmentDirectoryRepository = createAssignmentDirectoryRepository({
+  database,
+  fetchTargets: (workspaceId) => assignmentDirectoryClient.fetchTargets(workspaceId)
+});
+const getNow = () => new Date().toISOString();
+const syncWorkspace = (workspaceId: string) => syncEngine.syncWorkspace(workspaceId);
 
 function getDesktopSyncTransportMode(): "cloud" | "lan" {
   return import.meta.env.VITE_DESKTOP_SYNC_TRANSPORT === "lan" ? "lan" : "cloud";
@@ -50,8 +67,9 @@ export function AppShell() {
     workspaceId: "ws-desktop",
     workspaceName: "设计实验室",
     database,
-    syncWorkspace: (workspaceId) => syncEngine.syncWorkspace(workspaceId),
-    now: () => new Date().toISOString()
+    syncWorkspace,
+    assignmentDirectoryRepository,
+    now: getNow
   });
   const quickEntryRef = useRef<HTMLInputElement | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
