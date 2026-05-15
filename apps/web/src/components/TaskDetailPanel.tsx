@@ -18,6 +18,7 @@ interface TaskDetailPanelProps {
   assignmentTargets: AssignmentTarget[];
   assignmentState: "loading" | "ready" | "error";
   assignmentMessage: string | null;
+  taskDetailsMessage: string | null;
   assignmentDisabled: boolean;
   currentUserAssignmentDisabled: boolean;
   taskDetailsDisabled: boolean;
@@ -56,6 +57,7 @@ export function TaskDetailPanel({
   assignmentTargets,
   assignmentState,
   assignmentMessage,
+  taskDetailsMessage,
   assignmentDisabled,
   currentUserAssignmentDisabled,
   taskDetailsDisabled,
@@ -230,6 +232,9 @@ export function TaskDetailPanel({
 
             {normalizedTitleDraft.length === 0 ? (
               <p className="detail-panel__section-copy">任务标题不能为空</p>
+            ) : null}
+            {taskDetailsMessage ? (
+              <p className="detail-panel__section-copy">{taskDetailsMessage}</p>
             ) : null}
 
             <button

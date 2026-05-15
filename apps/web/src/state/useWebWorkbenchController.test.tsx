@@ -67,6 +67,7 @@ function ControllerHarness() {
     <div>
       <span>{controller.assignmentState}</span>
       <span>{controller.assignmentMessage ?? "no-assignment-message"}</span>
+      <span>{controller.taskDetailsMessage ?? "no-task-details-message"}</span>
       <span>{controller.assignmentPendingTaskId ?? "no-assignment-pending-task"}</span>
       <span>{controller.isAssignmentMutating ? "assignment-busy" : "assignment-idle"}</span>
       <span>{controller.syncStatus}</span>
@@ -501,6 +502,42 @@ describe("useWebWorkbenchController", () => {
 
     expect(screen.getByText("error")).toBeInTheDocument();
     expect(screen.getByText("任务同步失败")).toBeInTheDocument();
+    expect(screen.getByText("详情更新失败，请重试")).toBeInTheDocument();
+  });
+
+  it("shows detail failure copy only for the task that failed", async () => {
+    fetchWorkspaceSnapshotMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      cursor: "cursor-4",
+      tasks: [
+        createSnapshotTask(),
+        {
+          ...createSnapshotTask(),
+          id: "task-2",
+          title: "第二条详情任务",
+          sortIndex: 20
+        }
+      ]
+    });
+    pushTaskUpsertMock.mockRejectedValueOnce(new Error("boom"));
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "UpdateTaskDetails" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("详情更新失败，请重试")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "SelectTask2" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-2")).toBeInTheDocument();
+      expect(screen.getByText("第二条详情任务")).toBeInTheDocument();
+      expect(screen.getByText("no-task-details-message")).toBeInTheDocument();
+    });
   });
 
   it("does not update a task title to a blank value", async () => {

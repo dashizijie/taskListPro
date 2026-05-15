@@ -63,6 +63,7 @@ describe("TaskDetailPanel assignment surface", () => {
         ]}
         assignmentState="ready"
         assignmentMessage={null}
+        taskDetailsMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
         taskDetailsDisabled={false}
@@ -89,6 +90,7 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentTargets={[]}
         assignmentState="loading"
         assignmentMessage={null}
+        taskDetailsMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
         taskDetailsDisabled={false}
@@ -108,6 +110,7 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentTargets={[]}
         assignmentState="ready"
         assignmentMessage={null}
+        taskDetailsMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
         taskDetailsDisabled={false}
@@ -131,6 +134,7 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentTargets={[]}
         assignmentState="error"
         assignmentMessage="分配更新失败，请重试"
+        taskDetailsMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
         taskDetailsDisabled={false}
@@ -155,6 +159,7 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentTargets={[createTarget()]}
         assignmentState="error"
         assignmentMessage={null}
+        taskDetailsMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
         taskDetailsDisabled={false}
@@ -179,6 +184,7 @@ describe("TaskDetailPanel assignment surface", () => {
         assignmentTargets={[]}
         assignmentState="ready"
         assignmentMessage={null}
+        taskDetailsMessage={null}
         assignmentDisabled={false}
         currentUserAssignmentDisabled={false}
         taskDetailsDisabled={false}
@@ -203,5 +209,27 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(onUpdateTaskDetails).toHaveBeenNthCalledWith(3, "task-1", {
       status: "done"
     });
+  });
+
+  it("renders task detail failure copy in the edit section", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage="详情更新失败，请重试"
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("详情更新失败，请重试")).toBeInTheDocument();
   });
 });

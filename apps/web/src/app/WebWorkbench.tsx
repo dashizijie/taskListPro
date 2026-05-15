@@ -69,6 +69,7 @@ export function WebWorkbench() {
           assignmentTargets={controller.assignmentTargets}
           assignmentState={controller.assignmentState}
           assignmentMessage={controller.assignmentMessage}
+          taskDetailsMessage={controller.taskDetailsMessage}
           assignmentDisabled={controller.isTaskMutating}
           currentUserAssignmentDisabled={currentUserAssignmentDisabled}
           taskDetailsDisabled={controller.isTaskMutating}

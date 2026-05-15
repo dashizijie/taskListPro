@@ -169,6 +169,10 @@ export function useWebWorkbenchController() {
     taskId: string;
     message: string;
   } | null>(null);
+  const [taskDetailsMessageState, setTaskDetailsMessageState] = useState<{
+    taskId: string;
+    message: string;
+  } | null>(null);
   const [assignmentPendingTaskId, setAssignmentPendingTaskId] = useState<string | null>(null);
   const [taskDetailsPendingTaskId, setTaskDetailsPendingTaskId] = useState<string | null>(null);
   const [onlyMine, setOnlyMine] = useState(initialPrefs.onlyMine);
@@ -331,6 +335,10 @@ export function useWebWorkbenchController() {
     selectedTaskId && assignmentMessageState?.taskId === selectedTaskId
       ? assignmentMessageState.message
       : null;
+  const taskDetailsMessage =
+    selectedTaskId && taskDetailsMessageState?.taskId === selectedTaskId
+      ? taskDetailsMessageState.message
+      : null;
   const isAssignmentMutating = assignmentPendingTaskId !== null;
   const isTaskDetailsMutating = taskDetailsPendingTaskId !== null;
   const isTaskMutating = taskMutationLockRef.current !== null;
@@ -365,6 +373,7 @@ export function useWebWorkbenchController() {
     setSelectedTaskId(draftTask.id);
     setSyncStatus("syncing");
     setSyncMessage("正在保存任务草稿");
+    setTaskDetailsMessageState(null);
 
     try {
       await pushTaskUpsert(
@@ -451,6 +460,7 @@ export function useWebWorkbenchController() {
     setSyncStatus("syncing");
     setSyncMessage("正在同步任务分配");
     setAssignmentMessageState(null);
+    setTaskDetailsMessageState(null);
 
     try {
       await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
@@ -575,6 +585,7 @@ export function useWebWorkbenchController() {
     setSyncStatus("syncing");
     setSyncMessage("正在同步任务详情");
     setAssignmentMessageState(null);
+    setTaskDetailsMessageState(null);
 
     try {
       await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
@@ -590,6 +601,10 @@ export function useWebWorkbenchController() {
       setSelectedTaskId(previousSelectedTaskId);
       setSyncStatus("error");
       setSyncMessage("任务同步失败");
+      setTaskDetailsMessageState({
+        taskId,
+        message: "详情更新失败，请重试"
+      });
       return false;
     }
   }
@@ -601,6 +616,7 @@ export function useWebWorkbenchController() {
     assignmentTargets,
     assignmentState,
     assignmentMessage,
+    taskDetailsMessage,
     assignmentPendingTaskId,
     isAssignmentMutating,
     isTaskDetailsMutating,
