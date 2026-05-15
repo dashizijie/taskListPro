@@ -243,6 +243,18 @@ const DELETE_ASSIGNMENT_TARGETS_SQL = `
   where workspace_id = ?
 `;
 
+const BEGIN_TRANSACTION_SQL = `
+  begin
+`;
+
+const COMMIT_TRANSACTION_SQL = `
+  commit
+`;
+
+const ROLLBACK_TRANSACTION_SQL = `
+  rollback
+`;
+
 const MARK_TASK_SYNCED_SQL = `
   update tasks
   set dirty = 0, last_synced_at = ?
@@ -517,11 +529,25 @@ export function createDesktopDatabase(executor: SqlExecutor): DesktopDatabase {
       return rows.map(fromAssignmentTargetRow);
     },
     async replaceAssignmentTargets(workspaceId, targets) {
-      await executor.execute(DELETE_ASSIGNMENT_TARGETS_SQL, [workspaceId]);
+      await executor.execute(BEGIN_TRANSACTION_SQL);
 
-      for (const target of targets) {
-        const row = toAssignmentTargetRow({ ...target, workspaceId });
-        await executor.execute(INSERT_ASSIGNMENT_TARGET_SQL, toAssignmentTargetParams(row));
+      try {
+        await executor.execute(DELETE_ASSIGNMENT_TARGETS_SQL, [workspaceId]);
+
+        for (const target of targets) {
+          const row = toAssignmentTargetRow({ ...target, workspaceId });
+          await executor.execute(INSERT_ASSIGNMENT_TARGET_SQL, toAssignmentTargetParams(row));
+        }
+
+        await executor.execute(COMMIT_TRANSACTION_SQL);
+      } catch (error) {
+        try {
+          await executor.execute(ROLLBACK_TRANSACTION_SQL);
+        } catch {
+          // Preserve the original write error when rollback also fails.
+        }
+
+        throw error;
       }
     },
     async readSyncState(workspaceId) {
@@ -541,6 +567,11 @@ export function createMemorySqlExecutor(): SqlExecutor {
   const tasks = new Map<string, TaskRow>();
   const syncStates = new Map<string, SyncStateRow>();
   const assignmentTargets = new Map<string, AssignmentTargetRow>();
+  let transactionSnapshot: {
+    tasks: Map<string, TaskRow>;
+    syncStates: Map<string, SyncStateRow>;
+    assignmentTargets: Map<string, AssignmentTargetRow>;
+  } | null = null;
 
   function ensureAssignmentTargetsTable() {
     if (!createdTables.has("assignment_targets")) {
@@ -564,6 +595,36 @@ export function createMemorySqlExecutor(): SqlExecutor {
 
       if (normalized === normalizeSql(CREATE_ASSIGNMENT_TARGETS_TABLE_SQL)) {
         createdTables.add("assignment_targets");
+        return;
+      }
+
+      if (normalized === normalizeSql(BEGIN_TRANSACTION_SQL)) {
+        if (transactionSnapshot) {
+          throw new Error("nested transactions are not supported");
+        }
+
+        transactionSnapshot = {
+          tasks: cloneTaskRowMap(tasks),
+          syncStates: cloneSyncStateRowMap(syncStates),
+          assignmentTargets: cloneAssignmentTargetRowMap(assignmentTargets)
+        };
+        return;
+      }
+
+      if (normalized === normalizeSql(COMMIT_TRANSACTION_SQL)) {
+        transactionSnapshot = null;
+        return;
+      }
+
+      if (normalized === normalizeSql(ROLLBACK_TRANSACTION_SQL)) {
+        if (!transactionSnapshot) {
+          return;
+        }
+
+        restoreMap(tasks, transactionSnapshot.tasks);
+        restoreMap(syncStates, transactionSnapshot.syncStates);
+        restoreMap(assignmentTargets, transactionSnapshot.assignmentTargets);
+        transactionSnapshot = null;
         return;
       }
 
@@ -843,6 +904,10 @@ function cloneTaskRow(task: TaskRow): TaskRow {
   return { ...task };
 }
 
+function cloneSyncStateRow(row: SyncStateRow): SyncStateRow {
+  return { ...row };
+}
+
 function assignmentTargetsForWorkspace(
   targets: Map<string, AssignmentTargetRow>,
   workspaceId: string
@@ -878,6 +943,32 @@ function assignmentTargetsForWorkspace(
 
 function cloneAssignmentTargetRow(row: AssignmentTargetRow): AssignmentTargetRow {
   return { ...row };
+}
+
+function cloneTaskRowMap(rows: Map<string, TaskRow>): Map<string, TaskRow> {
+  return new Map([...rows.entries()].map(([key, row]) => [key, cloneTaskRow(row)]));
+}
+
+function cloneSyncStateRowMap(
+  rows: Map<string, SyncStateRow>
+): Map<string, SyncStateRow> {
+  return new Map([...rows.entries()].map(([key, row]) => [key, cloneSyncStateRow(row)]));
+}
+
+function cloneAssignmentTargetRowMap(
+  rows: Map<string, AssignmentTargetRow>
+): Map<string, AssignmentTargetRow> {
+  return new Map(
+    [...rows.entries()].map(([key, row]) => [key, cloneAssignmentTargetRow(row)])
+  );
+}
+
+function restoreMap<T>(target: Map<string, T>, source: Map<string, T>) {
+  target.clear();
+
+  for (const [key, value] of source.entries()) {
+    target.set(key, value);
+  }
 }
 
 function stringOrNull(value: unknown): string | null {

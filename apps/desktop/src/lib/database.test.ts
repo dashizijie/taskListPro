@@ -195,6 +195,69 @@ describe("desktop database", () => {
     ).rejects.toThrow(/UNIQUE constraint failed/);
   });
 
+  it("keeps the previous assignment target cache when a replacement write fails", async () => {
+    const database = createDesktopDatabase(createMemorySqlExecutor());
+    await database.initialize();
+    await database.replaceAssignmentTargets("ws-desktop", [
+      {
+        id: "user-2",
+        workspaceId: "ws-desktop",
+        name: "Mina",
+        kind: "member",
+        source: "cloud",
+        clientType: null,
+        online: true,
+        lastSeenAt: "2026-05-15T08:10:00.000Z",
+        isCurrent: false,
+        sortOrder: 20
+      }
+    ]);
+
+    await expect(
+      database.replaceAssignmentTargets("ws-desktop", [
+        {
+          id: "me",
+          workspaceId: "ws-desktop",
+          name: "当前账号",
+          kind: "self",
+          source: "cloud",
+          clientType: "desktop-app",
+          online: true,
+          lastSeenAt: "2026-05-15T08:00:00.000Z",
+          isCurrent: true,
+          sortOrder: 0
+        },
+        {
+          id: "me",
+          workspaceId: "ws-desktop",
+          name: "当前账号",
+          kind: "self",
+          source: "cloud",
+          clientType: "desktop-app",
+          online: true,
+          lastSeenAt: "2026-05-15T08:00:00.000Z",
+          isCurrent: true,
+          sortOrder: 0
+        }
+      ])
+    ).rejects.toThrow(/UNIQUE constraint failed/);
+
+    expect(await database.listAssignmentTargets("ws-desktop")).toEqual([
+      {
+        id: "user-2",
+        workspaceId: "ws-desktop",
+        name: "Mina",
+        kind: "member",
+        source: "cloud",
+        clientType: null,
+        online: true,
+        lastSeenAt: "2026-05-15T08:10:00.000Z",
+        isCurrent: false,
+        sortOrder: 20
+      }
+    ]);
+  });
+
   it("normalizes assignment target workspaceId to the callsite to avoid cross-workspace pollution", async () => {
     const database = createDesktopDatabase(createMemorySqlExecutor());
     await database.initialize();

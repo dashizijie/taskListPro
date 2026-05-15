@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { TaskRecord } from "../domain/types";
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -31,8 +33,121 @@ describe("Workbench interactions", () => {
     expect(screen.getByLabelText("快速录入")).toHaveFocus();
   });
 
+  it("filters by the current assignment target instead of the hardcoded me id", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = String(input);
+
+        if (url.endsWith("/api/v1/assignment-targets/ws-desktop")) {
+          return {
+            ok: true,
+            json: async () => ({
+              workspaceId: "ws-desktop",
+              targets: [
+                {
+                  id: "user-2",
+                  workspaceId: "ws-desktop",
+                  name: "当前账号",
+                  kind: "self",
+                  source: "cloud",
+                  clientType: "desktop-app",
+                  online: true,
+                  lastSeenAt: "2026-05-15T08:00:00.000Z",
+                  isCurrent: true,
+                  sortOrder: 0
+                },
+                {
+                  id: "user-3",
+                  workspaceId: "ws-desktop",
+                  name: "Mina",
+                  kind: "member",
+                  source: "cloud",
+                  clientType: null,
+                  online: true,
+                  lastSeenAt: "2026-05-15T08:10:00.000Z",
+                  isCurrent: false,
+                  sortOrder: 20
+                }
+              ]
+            })
+          };
+        }
+
+        if (url.endsWith("/api/v1/sync/snapshot/ws-desktop")) {
+          return {
+            ok: true,
+            json: async () => ({
+              workspaceId: "ws-desktop",
+              cursor: "ws-desktop:1",
+              tasks: [
+                {
+                  id: "task-1",
+                  workspaceId: "ws-desktop",
+                  title: "当前账号任务",
+                  priority: "B",
+                  status: "todo",
+                  pinned: false,
+                  sortIndex: 10,
+                  assigneeId: "user-2",
+                  assigneeName: "当前账号",
+                  versionId: null,
+                  versionName: null,
+                  attachmentCount: 0,
+                  hasAlert: false,
+                  updatedAt: "2026-05-14T10:00:00.000Z"
+                },
+                {
+                  id: "task-2",
+                  workspaceId: "ws-desktop",
+                  title: "其他成员任务",
+                  priority: "C",
+                  status: "todo",
+                  pinned: false,
+                  sortIndex: 20,
+                  assigneeId: "me",
+                  assigneeName: "旧本地账号",
+                  versionId: null,
+                  versionName: null,
+                  attachmentCount: 0,
+                  hasAlert: false,
+                  updatedAt: "2026-05-14T10:05:00.000Z"
+                }
+              ]
+            })
+          };
+        }
+
+        if (url.endsWith("/api/v1/sync/upsert")) {
+          return {
+            ok: true,
+            json: async () => ({
+              workspaceId: "ws-desktop",
+              accepted: [],
+              cursor: "ws-desktop:1"
+            })
+          };
+        }
+
+        throw new Error(`unexpected fetch: ${url}`);
+      })
+    );
+
+    await renderAppShell();
+
+    await screen.findByDisplayValue("当前账号任务");
+    await screen.findByDisplayValue("其他成员任务");
+
+    fireEvent.click(screen.getByRole("switch", { name: "只看我的任务" }));
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("当前账号任务")).toBeInTheDocument();
+      expect(screen.queryByDisplayValue("其他成员任务")).not.toBeInTheDocument();
+    });
+  });
+
   it("opens the assignment popover and updates the row after choosing a target", async () => {
-    const remoteTasks = [
+    const remoteTasks: TaskRecord[] = [
       {
         id: "task-1",
         workspaceId: "ws-desktop",

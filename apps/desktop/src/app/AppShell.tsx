@@ -1,3 +1,4 @@
+import { filterTasks } from "@tasklist/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { QuickEntryBar } from "../components/QuickEntryBar";
@@ -105,19 +106,17 @@ export function AppShell() {
   }, []);
 
   const state = controller.state;
+  const currentAssigneeId =
+    state.assignmentTargets.find((target) => target.isCurrent)?.id ?? "me";
 
   const visibleTasks = useMemo(() => {
-    return state.tasks.filter((task) => {
-      const matchesMine = !onlyMine || task.assigneeId === "me";
-      const matchesSearch =
-        search.length === 0 ||
-        task.title.toLowerCase().includes(search.toLowerCase());
-      const matchesVersion =
-        versionFilter === null || task.versionName === versionFilter;
-
-      return matchesMine && matchesSearch && matchesVersion;
-    });
-  }, [onlyMine, search, state.tasks, versionFilter]);
+    return filterTasks(state.tasks, {
+      onlyMine,
+      search,
+      versionId: null,
+      currentAssigneeId
+    }).filter((task) => versionFilter === null || task.versionName === versionFilter);
+  }, [currentAssigneeId, onlyMine, search, state.tasks, versionFilter]);
   const selectedTask =
     state.tasks.find((task) => task.id === selectedTaskId) ?? null;
 

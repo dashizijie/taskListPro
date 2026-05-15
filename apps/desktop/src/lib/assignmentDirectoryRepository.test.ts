@@ -68,6 +68,63 @@ describe("assignmentDirectoryRepository", () => {
     await expect(repository.refresh("ws-desktop")).rejects.toThrow("db down");
   });
 
+  it("preserves the previous cache when a refresh write fails", async () => {
+    const database = createDesktopDatabase(createMemorySqlExecutor());
+    await database.initialize();
+    await database.replaceAssignmentTargets("ws-desktop", [
+      {
+        id: "user-2",
+        workspaceId: "ws-desktop",
+        name: "Mina",
+        kind: "member",
+        source: "cloud",
+        clientType: null,
+        online: true,
+        lastSeenAt: "2026-05-15T08:10:00.000Z",
+        isCurrent: false,
+        sortOrder: 20
+      }
+    ]);
+
+    const repository = createAssignmentDirectoryRepository({
+      database,
+      fetchTargets: vi.fn().mockResolvedValue([
+        {
+          id: "me",
+          workspaceId: "ws-desktop",
+          name: "当前账号",
+          kind: "self",
+          source: "cloud",
+          clientType: "desktop-app",
+          online: true,
+          lastSeenAt: "2026-05-15T08:00:00.000Z",
+          isCurrent: true,
+          sortOrder: 0
+        },
+        {
+          id: "me",
+          workspaceId: "ws-desktop",
+          name: "重复当前账号",
+          kind: "self",
+          source: "cloud",
+          clientType: "desktop-app",
+          online: true,
+          lastSeenAt: "2026-05-15T08:00:00.000Z",
+          isCurrent: true,
+          sortOrder: 1
+        }
+      ])
+    });
+
+    await expect(repository.refresh("ws-desktop")).rejects.toThrow(/UNIQUE constraint failed/);
+    expect(await database.listAssignmentTargets("ws-desktop")).toEqual([
+      expect.objectContaining({
+        id: "user-2",
+        name: "Mina"
+      })
+    ]);
+  });
+
   it("writes the remote targets into cache on success", async () => {
     const database = createDesktopDatabase(createMemorySqlExecutor());
     await database.initialize();

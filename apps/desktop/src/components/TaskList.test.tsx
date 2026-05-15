@@ -3,10 +3,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it, vi } from "vitest";
 
 import type { AssignmentTarget } from "@tasklist/core";
+import type { TaskRecord } from "../domain/types";
 
 import { TaskList } from "./TaskList";
 
-const tasks = [
+const tasks: TaskRecord[] = [
   {
     id: "task-1",
     workspaceId: "ws-desktop",
@@ -39,7 +40,7 @@ const tasks = [
     hasAlert: true,
     updatedAt: "2026-05-14T11:30:00.000Z"
   }
-] as const;
+];
 
 const assignmentTargets: AssignmentTarget[] = [
   {
