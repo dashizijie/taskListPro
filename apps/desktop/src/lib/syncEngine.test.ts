@@ -24,7 +24,7 @@ const localTask: TaskRecord = {
 };
 
 describe("syncEngine", () => {
-  it("pushes dirty tasks, clears dirty flags, and stores the returned cursor", async () => {
+  it("pushes dirty tasks with the configured transport channel and stores LAN sync state", async () => {
     const database = createDesktopDatabase(createMemorySqlExecutor());
     await database.initialize();
     await database.upsertTask(localTask, { dirty: true, lastSyncedAt: null });
@@ -47,10 +47,15 @@ describe("syncEngine", () => {
       };
     });
 
+    const transport = {
+      channel: "lan" as const,
+      fetchSnapshot,
+      pushDirtyTasks
+    };
+
     const engine = createSyncEngine({
       database,
-      fetchSnapshot,
-      pushDirtyTasks,
+      transport,
       now: () => "2026-05-14T13:10:00.000Z"
     });
 
@@ -61,7 +66,7 @@ describe("syncEngine", () => {
       workspaceId: "ws-desktop",
       messages: [
         {
-          channel: "cloud",
+          channel: "lan",
           action: "upsert",
           workspaceId: "ws-desktop",
           entityType: "task",
@@ -73,7 +78,15 @@ describe("syncEngine", () => {
     });
     expect(result.tasks[0]?.dirty).toBe(false);
     expect(result.syncState.lastCursor).toBe("ws-desktop:2");
-    expect(result.syncState.lastSuccessfulChannel).toBe("CLOUD");
+    expect(result.syncState.lastSuccessfulChannel).toBe("LAN");
+
+    expect(await database.readSyncState("ws-desktop")).toEqual({
+      workspaceId: "ws-desktop",
+      lastCursor: "ws-desktop:2",
+      lastSyncAt: "2026-05-14T13:10:00.000Z",
+      lastSyncError: null,
+      lastSuccessfulChannel: "LAN"
+    });
   });
 
   it("keeps the newest updatedAt version when snapshot and local rows conflict", async () => {
@@ -83,21 +96,24 @@ describe("syncEngine", () => {
 
     const engine = createSyncEngine({
       database,
-      fetchSnapshot: vi.fn().mockResolvedValue({
-        workspaceId: "ws-desktop",
-        cursor: "ws-desktop:5",
-        tasks: [
-          {
-            ...localTask,
-            title: "Cloud newer title",
-            updatedAt: "2026-05-14T13:15:00.000Z"
-          }
-        ]
-      }),
-      pushDirtyTasks: vi.fn().mockResolvedValue({
-        accepted: [],
-        cursor: "ws-desktop:4"
-      }),
+      transport: {
+        channel: "cloud",
+        fetchSnapshot: vi.fn().mockResolvedValue({
+          workspaceId: "ws-desktop",
+          cursor: "ws-desktop:5",
+          tasks: [
+            {
+              ...localTask,
+              title: "Cloud newer title",
+              updatedAt: "2026-05-14T13:15:00.000Z"
+            }
+          ]
+        }),
+        pushDirtyTasks: vi.fn().mockResolvedValue({
+          accepted: [],
+          cursor: "ws-desktop:4"
+        })
+      },
       now: () => "2026-05-14T13:10:00.000Z"
     });
 
@@ -121,15 +137,18 @@ describe("syncEngine", () => {
 
     const engine = createSyncEngine({
       database,
-      fetchSnapshot: vi.fn().mockResolvedValue({
-        workspaceId: "ws-desktop",
-        cursor: "ws-desktop:6",
-        tasks: [cloudTask]
-      }),
-      pushDirtyTasks: vi.fn().mockResolvedValue({
-        accepted: [],
-        cursor: "ws-desktop:5"
-      }),
+      transport: {
+        channel: "cloud",
+        fetchSnapshot: vi.fn().mockResolvedValue({
+          workspaceId: "ws-desktop",
+          cursor: "ws-desktop:6",
+          tasks: [cloudTask]
+        }),
+        pushDirtyTasks: vi.fn().mockResolvedValue({
+          accepted: [],
+          cursor: "ws-desktop:5"
+        })
+      },
       now: () => "2026-05-14T13:10:00.000Z"
     });
 
@@ -149,8 +168,11 @@ describe("syncEngine", () => {
 
     const engine = createSyncEngine({
       database,
-      fetchSnapshot: vi.fn(),
-      pushDirtyTasks: vi.fn().mockRejectedValue(new Error("offline")),
+      transport: {
+        channel: "cloud",
+        fetchSnapshot: vi.fn(),
+        pushDirtyTasks: vi.fn().mockRejectedValue(new Error("offline"))
+      },
       now: () => "2026-05-14T13:10:00.000Z"
     });
 
@@ -167,11 +189,14 @@ describe("syncEngine", () => {
 
     const engine = createSyncEngine({
       database,
-      fetchSnapshot: vi.fn().mockRejectedValue(new Error("snapshot offline")),
-      pushDirtyTasks: vi.fn().mockResolvedValue({
-        accepted: ["task-1"],
-        cursor: "ws-desktop:7"
-      }),
+      transport: {
+        channel: "cloud",
+        fetchSnapshot: vi.fn().mockRejectedValue(new Error("snapshot offline")),
+        pushDirtyTasks: vi.fn().mockResolvedValue({
+          accepted: ["task-1"],
+          cursor: "ws-desktop:7"
+        })
+      },
       now: () => "2026-05-14T13:10:00.000Z"
     });
 

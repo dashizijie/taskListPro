@@ -10,7 +10,7 @@ export interface PersistedSyncState {
   lastCursor: string | null;
   lastSyncAt: string | null;
   lastSyncError: string | null;
-  lastSuccessfulChannel: "LOCAL" | "CLOUD" | null;
+  lastSuccessfulChannel: "LOCAL" | "LAN" | "CLOUD" | null;
 }
 
 export interface DesktopDatabase {
@@ -68,7 +68,7 @@ type SyncStateRow = {
   last_cursor: string | null;
   last_sync_at: string | null;
   last_sync_error: string | null;
-  last_successful_channel: "LOCAL" | "CLOUD" | null;
+  last_successful_channel: "LOCAL" | "LAN" | "CLOUD" | null;
 };
 
 const CREATE_TASKS_TABLE_SQL = `
@@ -592,6 +592,7 @@ function syncStateRowFromParams(params: unknown[]): SyncStateRow {
   if (
     lastSuccessfulChannel !== null &&
     lastSuccessfulChannel !== "LOCAL" &&
+    lastSuccessfulChannel !== "LAN" &&
     lastSuccessfulChannel !== "CLOUD"
   ) {
     throw new Error("last_successful_channel is invalid");

@@ -77,6 +77,28 @@ describe("desktop database", () => {
     });
   });
 
+  it("accepts LAN as a successful sync channel", async () => {
+    const executor = createMemorySqlExecutor();
+    const database = createDesktopDatabase(executor);
+
+    await database.initialize();
+    await database.writeSyncState({
+      workspaceId: "ws-desktop",
+      lastCursor: "ws-desktop:3",
+      lastSyncAt: "2026-05-14T12:40:00.000Z",
+      lastSyncError: null,
+      lastSuccessfulChannel: "LAN"
+    });
+
+    expect(await database.readSyncState("ws-desktop")).toEqual<PersistedSyncState>({
+      workspaceId: "ws-desktop",
+      lastCursor: "ws-desktop:3",
+      lastSyncAt: "2026-05-14T12:40:00.000Z",
+      lastSyncError: null,
+      lastSuccessfulChannel: "LAN"
+    });
+  });
+
   it("loads an async sql executor lazily and reuses it across calls", async () => {
     const execute = vi.fn().mockResolvedValue(undefined);
     const select = vi.fn().mockResolvedValue([]);

@@ -1,11 +1,7 @@
 import type { TaskRecord } from "@tasklist/core";
-import type {
-  SnapshotResponse,
-  UpsertMessage,
-  UpsertRequest,
-  UpsertResponse
-} from "@tasklist/sync";
+import type { UpsertMessage } from "@tasklist/sync";
 
+import type { DesktopSyncTransport } from "./syncTransport";
 import type {
   DesktopDatabase,
   PersistedSyncState,
@@ -21,8 +17,7 @@ export interface SyncEngine {
 
 export function createSyncEngine(deps: {
   database: DesktopDatabase;
-  fetchSnapshot: (workspaceId: string) => Promise<SnapshotResponse>;
-  pushDirtyTasks: (request: UpsertRequest) => Promise<UpsertResponse>;
+  transport: DesktopSyncTransport;
   now: () => string;
 }): SyncEngine {
   return {
@@ -36,7 +31,7 @@ export function createSyncEngine(deps: {
       try {
         if (dirtyTasks.length > 0) {
           const messages = dirtyTasks.map<UpsertMessage>((task) => ({
-            channel: "cloud",
+            channel: deps.transport.channel,
             action: "upsert",
             workspaceId,
             entityType: "task",
@@ -45,19 +40,19 @@ export function createSyncEngine(deps: {
             payload: stripPersistenceFields(task)
           }));
 
-          const upsertResponse = await deps.pushDirtyTasks({
+          const upsertResponse = await deps.transport.pushDirtyTasks({
             workspaceId,
             messages
           });
           latestCursor = upsertResponse.cursor;
-          latestSuccessfulChannel = "CLOUD";
+          latestSuccessfulChannel = toPersistedChannel(deps.transport.channel);
 
           await deps.database.markTasksSynced(upsertResponse.accepted, deps.now());
         }
 
-        const snapshot = await deps.fetchSnapshot(workspaceId);
+        const snapshot = await deps.transport.fetchSnapshot(workspaceId);
         latestCursor = snapshot.cursor;
-        latestSuccessfulChannel = "CLOUD";
+        latestSuccessfulChannel = toPersistedChannel(deps.transport.channel);
         const localTasks = await deps.database.listTasks(workspaceId);
         const mergedTasks = mergeTasks(localTasks, snapshot.tasks);
         await deps.database.replaceTasks(workspaceId, mergedTasks);
@@ -101,6 +96,10 @@ export function createSyncEngine(deps: {
 function stripPersistenceFields(task: PersistedTaskRecord): TaskRecord {
   const { dirty: _dirty, lastSyncedAt: _lastSyncedAt, ...record } = task;
   return record;
+}
+
+function toPersistedChannel(channel: "cloud" | "lan"): "CLOUD" | "LAN" {
+  return channel === "lan" ? "LAN" : "CLOUD";
 }
 
 function mergeTasks(

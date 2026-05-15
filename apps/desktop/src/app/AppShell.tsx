@@ -30,8 +30,7 @@ const database = createDesktopDatabase(
 );
 const syncEngine = createSyncEngine({
   database,
-  fetchSnapshot: desktopSyncTransport.fetchSnapshot,
-  pushDirtyTasks: desktopSyncTransport.pushDirtyTasks,
+  transport: desktopSyncTransport,
   now: () => new Date().toISOString()
 });
 
