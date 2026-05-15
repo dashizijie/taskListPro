@@ -169,6 +169,14 @@ export function AppShell() {
           onTitleChange={(taskId, title) => {
             void controller.actions.updateTaskTitle(taskId, title);
           }}
+          assignmentTargets={state.assignmentTargets}
+          assignmentDirectoryState={state.assignmentDirectoryState}
+          onAssignTask={(taskId, target) => {
+            void controller.actions.assignTask(taskId, target);
+          }}
+          onClearTaskAssignee={(taskId) => {
+            void controller.actions.clearTaskAssignee(taskId);
+          }}
         />
         <TaskDetailDrawer
           isOpen={drawerOpen}

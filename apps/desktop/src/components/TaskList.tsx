@@ -1,3 +1,4 @@
+import type { AssignmentTarget } from "@tasklist/core";
 import type { TaskRecord } from "../domain/types";
 
 import { EmptyState } from "./EmptyState";
@@ -9,6 +10,10 @@ interface TaskListProps {
   onOpenDrawer: () => void;
   onSelect: (taskId: string) => void;
   onTitleChange: (taskId: string, title: string) => void;
+  assignmentTargets: AssignmentTarget[];
+  assignmentDirectoryState: "idle" | "loading" | "stale";
+  onAssignTask: (taskId: string, target: AssignmentTarget) => void;
+  onClearTaskAssignee: (taskId: string) => void;
 }
 
 export function TaskList({
@@ -16,7 +21,11 @@ export function TaskList({
   tasks,
   onOpenDrawer,
   onSelect,
-  onTitleChange
+  onTitleChange,
+  assignmentTargets,
+  assignmentDirectoryState,
+  onAssignTask,
+  onClearTaskAssignee
 }: TaskListProps) {
   if (tasks.length === 0) {
     return <EmptyState />;
@@ -32,6 +41,10 @@ export function TaskList({
           onOpenDrawer={onOpenDrawer}
           onSelect={onSelect}
           onTitleChange={onTitleChange}
+          assignmentTargets={assignmentTargets}
+          assignmentDirectoryState={assignmentDirectoryState}
+          onAssignTask={onAssignTask}
+          onClearTaskAssignee={onClearTaskAssignee}
         />
       ))}
     </section>

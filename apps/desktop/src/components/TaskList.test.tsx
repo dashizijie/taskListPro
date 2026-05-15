@@ -1,5 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+
+import type { AssignmentTarget } from "@tasklist/core";
 
 import { TaskList } from "./TaskList";
 
@@ -38,6 +41,33 @@ const tasks = [
   }
 ] as const;
 
+const assignmentTargets: AssignmentTarget[] = [
+  {
+    id: "me",
+    workspaceId: "ws-desktop",
+    name: "当前账号",
+    kind: "self",
+    source: "cloud",
+    clientType: "desktop-app",
+    online: true,
+    lastSeenAt: "2026-05-15T08:00:00.000Z",
+    isCurrent: true,
+    sortOrder: 0
+  },
+  {
+    id: "user-2",
+    workspaceId: "ws-desktop",
+    name: "Mina",
+    kind: "member",
+    source: "cloud",
+    clientType: null,
+    online: true,
+    lastSeenAt: "2026-05-15T08:10:00.000Z",
+    isCurrent: false,
+    sortOrder: 20
+  }
+];
+
 describe("TaskList", () => {
   it("shows row quick actions for the selected task", () => {
     render(
@@ -47,6 +77,10 @@ describe("TaskList", () => {
         onOpenDrawer={() => {}}
         onSelect={() => {}}
         onTitleChange={() => {}}
+        assignmentTargets={assignmentTargets}
+        assignmentDirectoryState="idle"
+        onAssignTask={() => {}}
+        onClearTaskAssignee={() => {}}
       />
     );
 
@@ -66,6 +100,10 @@ describe("TaskList", () => {
         onOpenDrawer={() => {}}
         onSelect={() => {}}
         onTitleChange={handleTitleChange}
+        assignmentTargets={assignmentTargets}
+        assignmentDirectoryState="idle"
+        onAssignTask={() => {}}
+        onClearTaskAssignee={() => {}}
       />
     );
 
@@ -78,5 +116,54 @@ describe("TaskList", () => {
       "task-1",
       "交付精修工作台外壳"
     );
+  });
+
+  it("opens the assignment popover and updates the row after selecting a target", async () => {
+    function Harness() {
+      const [taskItems, setTaskItems] = useState([...tasks]);
+
+      return (
+        <TaskList
+          selectedTaskId="task-1"
+          tasks={taskItems}
+          onOpenDrawer={() => {}}
+          onSelect={() => {}}
+          onTitleChange={() => {}}
+          assignmentTargets={assignmentTargets}
+          assignmentDirectoryState="idle"
+          onAssignTask={(taskId, target) => {
+            setTaskItems((currentTasks) =>
+              currentTasks.map((task) =>
+                task.id === taskId
+                  ? {
+                      ...task,
+                      assigneeId: target.id,
+                      assigneeName: target.name
+                    }
+                  : task
+              )
+            );
+          }}
+          onClearTaskAssignee={() => {}}
+        />
+      );
+    }
+
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "分配任务" }));
+
+    const popover = screen.getByRole("dialog", { name: "分配任务" });
+    fireEvent.click(await within(popover).findByRole("button", { name: "Mina" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "分配任务" })).not.toBeInTheDocument();
+    });
+
+    const selectedRow = screen
+      .getByDisplayValue("交付高密度工作台外壳")
+      .closest("article");
+    expect(selectedRow).not.toBeNull();
+    expect(within(selectedRow as HTMLElement).getByText("Mina")).toBeInTheDocument();
   });
 });

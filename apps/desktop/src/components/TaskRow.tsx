@@ -1,7 +1,12 @@
+import { useEffect, useState } from "react";
+
+import type { AssignmentTarget } from "@tasklist/core";
 import type { TaskRecord } from "../domain/types";
 
-import { TaskActionStrip } from "./TaskActionStrip";
 import { formatAssigneeName } from "@tasklist/core";
+
+import { AssignmentPopover } from "./AssignmentPopover";
+import { TaskActionStrip } from "./TaskActionStrip";
 
 interface TaskRowProps {
   isSelected: boolean;
@@ -9,6 +14,10 @@ interface TaskRowProps {
   onOpenDrawer: () => void;
   onSelect: (taskId: string) => void;
   onTitleChange: (taskId: string, title: string) => void;
+  assignmentTargets: AssignmentTarget[];
+  assignmentDirectoryState: "idle" | "loading" | "stale";
+  onAssignTask: (taskId: string, target: AssignmentTarget) => void;
+  onClearTaskAssignee: (taskId: string) => void;
 }
 
 const statusLabels = {
@@ -23,8 +32,20 @@ export function TaskRow({
   task,
   onOpenDrawer,
   onSelect,
-  onTitleChange
+  onTitleChange,
+  assignmentTargets,
+  assignmentDirectoryState,
+  onAssignTask,
+  onClearTaskAssignee
 }: TaskRowProps) {
+  const [assignmentPopoverOpen, setAssignmentPopoverOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isSelected) {
+      setAssignmentPopoverOpen(false);
+    }
+  }, [isSelected]);
+
   return (
     <article
       className={`task-row${isSelected ? " task-row--selected" : ""}`}
@@ -46,7 +67,30 @@ export function TaskRow({
       <span className="task-row__attachments">{task.attachmentCount}</span>
       <span className="task-row__version">{task.versionName ?? "无版本"}</span>
       {task.hasAlert ? <span className="task-row__alert">!</span> : null}
-      {isSelected ? <TaskActionStrip onOpenDrawer={onOpenDrawer} /> : null}
+      {isSelected ? (
+        <TaskActionStrip
+          onOpenDrawer={onOpenDrawer}
+          onToggleAssignmentPopover={() =>
+            setAssignmentPopoverOpen((currentOpen) => !currentOpen)
+          }
+          assignmentPopoverOpen={assignmentPopoverOpen}
+          assignmentPopover={
+            <AssignmentPopover
+              assignmentTargets={assignmentTargets}
+              assignmentDirectoryState={assignmentDirectoryState}
+              assigneeId={task.assigneeId}
+              onAssignTask={(target) => {
+                setAssignmentPopoverOpen(false);
+                onAssignTask(task.id, target);
+              }}
+              onClearTaskAssignee={() => {
+                setAssignmentPopoverOpen(false);
+                onClearTaskAssignee(task.id);
+              }}
+            />
+          }
+        />
+      ) : null}
     </article>
   );
 }

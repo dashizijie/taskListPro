@@ -266,6 +266,7 @@
   display: inline-flex;
   gap: 6px;
   justify-self: end;
+  align-items: start;
 }
 
 .task-action-strip__button {
@@ -274,6 +275,78 @@
   border: 1px solid var(--dt-border-strong);
   background: var(--dt-bg-canvas);
   color: var(--dt-text-main);
+}
+
+.task-action-strip__assignment {
+  position: relative;
+}
+
+.assignment-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 3;
+  width: 220px;
+  padding: 8px;
+  border: 1px solid var(--dt-border-strong);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent),
+    var(--dt-bg-panel-strong);
+  box-shadow:
+    0 16px 28px rgba(0, 0, 0, 0.35),
+    var(--dt-shadow-panel);
+}
+
+.assignment-popover__header {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--dt-border-soft);
+  color: var(--dt-text-soft);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.assignment-popover__hint {
+  color: var(--dt-accent-warning);
+}
+
+.assignment-popover__list {
+  display: grid;
+  gap: 4px;
+}
+
+.assignment-popover__option {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--dt-border-soft);
+  background: rgba(11, 15, 19, 0.92);
+  color: var(--dt-text-main);
+  text-align: left;
+}
+
+.assignment-popover__option--active {
+  border-color: var(--dt-border-strong);
+  background:
+    linear-gradient(90deg, rgba(136, 165, 255, 0.12), transparent 72%),
+    rgba(11, 15, 19, 0.98);
+}
+
+.assignment-popover__name,
+.assignment-popover__meta {
+  font-size: 0.76rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.assignment-popover__meta {
+  color: var(--dt-text-soft);
 }
 
 .empty-state {
