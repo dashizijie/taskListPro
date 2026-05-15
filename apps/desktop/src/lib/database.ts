@@ -1,4 +1,4 @@
-import type { TaskRecord } from "@tasklist/core";
+import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
 
 export interface PersistedTaskRecord extends TaskRecord {
   dirty: boolean;
@@ -23,6 +23,8 @@ export interface DesktopDatabase {
   ): Promise<void>;
   replaceTasks(workspaceId: string, tasks: PersistedTaskRecord[]): Promise<void>;
   markTasksSynced(taskIds: string[], syncedAt: string): Promise<void>;
+  listAssignmentTargets(workspaceId: string): Promise<AssignmentTarget[]>;
+  replaceAssignmentTargets(workspaceId: string, targets: AssignmentTarget[]): Promise<void>;
   readSyncState(workspaceId: string): Promise<PersistedSyncState | null>;
   writeSyncState(state: PersistedSyncState): Promise<void>;
 }
@@ -71,6 +73,19 @@ type SyncStateRow = {
   last_successful_channel: "LOCAL" | "LAN" | "CLOUD" | null;
 };
 
+type AssignmentTargetRow = {
+  workspace_id: string;
+  id: string;
+  name: string;
+  kind: AssignmentTarget["kind"];
+  source: AssignmentTarget["source"];
+  client_type: string | null;
+  online: number;
+  last_seen_at: string | null;
+  is_current: number;
+  sort_order: number;
+};
+
 const CREATE_TASKS_TABLE_SQL = `
   create table if not exists tasks (
     id text primary key,
@@ -102,6 +117,22 @@ const CREATE_SYNC_STATE_TABLE_SQL = `
   )
 `;
 
+const CREATE_ASSIGNMENT_TARGETS_TABLE_SQL = `
+  create table if not exists assignment_targets (
+    workspace_id text not null,
+    id text not null,
+    name text not null,
+    kind text not null,
+    source text not null,
+    client_type text,
+    online integer not null,
+    last_seen_at text,
+    is_current integer not null,
+    sort_order integer not null,
+    primary key (workspace_id, id)
+  )
+`;
+
 const SELECT_TASKS_SQL = `
   select
     id,
@@ -123,6 +154,23 @@ const SELECT_TASKS_SQL = `
   from tasks
   where workspace_id = ?
   order by sort_index asc
+`;
+
+const SELECT_ASSIGNMENT_TARGETS_SQL = `
+  select
+    workspace_id,
+    id,
+    name,
+    kind,
+    source,
+    client_type,
+    online,
+    last_seen_at,
+    is_current,
+    sort_order
+  from assignment_targets
+  where workspace_id = ?
+  order by is_current desc, online desc, sort_order asc, name asc
 `;
 
 const SELECT_DIRTY_TASKS_SQL = `
@@ -190,10 +238,30 @@ const DELETE_TASKS_FOR_WORKSPACE_SQL = `
   where workspace_id = ?
 `;
 
+const DELETE_ASSIGNMENT_TARGETS_SQL = `
+  delete from assignment_targets
+  where workspace_id = ?
+`;
+
 const MARK_TASK_SYNCED_SQL = `
   update tasks
   set dirty = 0, last_synced_at = ?
   where id = ?
+`;
+
+const INSERT_ASSIGNMENT_TARGET_SQL = `
+  insert into assignment_targets (
+    workspace_id,
+    id,
+    name,
+    kind,
+    source,
+    client_type,
+    online,
+    last_seen_at,
+    is_current,
+    sort_order
+  ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 const SELECT_SYNC_STATE_SQL = `
@@ -318,6 +386,51 @@ function toSyncStateParams(row: SyncStateRow): unknown[] {
   ];
 }
 
+function toAssignmentTargetRow(target: AssignmentTarget): AssignmentTargetRow {
+  return {
+    workspace_id: target.workspaceId,
+    id: target.id,
+    name: target.name,
+    kind: target.kind,
+    source: target.source,
+    client_type: target.clientType,
+    online: target.online ? 1 : 0,
+    last_seen_at: target.lastSeenAt,
+    is_current: target.isCurrent ? 1 : 0,
+    sort_order: target.sortOrder
+  };
+}
+
+function fromAssignmentTargetRow(row: AssignmentTargetRow): AssignmentTarget {
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    name: row.name,
+    kind: row.kind,
+    source: row.source,
+    clientType: row.client_type,
+    online: Boolean(row.online),
+    lastSeenAt: row.last_seen_at,
+    isCurrent: Boolean(row.is_current),
+    sortOrder: row.sort_order
+  };
+}
+
+function toAssignmentTargetParams(row: AssignmentTargetRow): unknown[] {
+  return [
+    row.workspace_id,
+    row.id,
+    row.name,
+    row.kind,
+    row.source,
+    row.client_type,
+    row.online,
+    row.last_seen_at,
+    row.is_current,
+    row.sort_order
+  ];
+}
+
 export async function openTauriSqlExecutor(): Promise<SqlExecutor> {
   const pluginSqlModule = "@tauri-apps/plugin-sql";
   const pluginSql = (await import(/* @vite-ignore */ pluginSqlModule)) as TauriSqlModule;
@@ -366,6 +479,7 @@ export function createDesktopDatabase(executor: SqlExecutor): DesktopDatabase {
     async initialize() {
       await executor.execute(CREATE_TASKS_TABLE_SQL);
       await executor.execute(CREATE_SYNC_STATE_TABLE_SQL);
+      await executor.execute(CREATE_ASSIGNMENT_TARGETS_TABLE_SQL);
     },
     async listTasks(workspaceId) {
       const rows = await executor.select<TaskRow>(SELECT_TASKS_SQL, [workspaceId]);
@@ -396,6 +510,20 @@ export function createDesktopDatabase(executor: SqlExecutor): DesktopDatabase {
         await executor.execute(MARK_TASK_SYNCED_SQL, [syncedAt, taskId]);
       }
     },
+    async listAssignmentTargets(workspaceId) {
+      const rows = await executor.select<AssignmentTargetRow>(SELECT_ASSIGNMENT_TARGETS_SQL, [
+        workspaceId
+      ]);
+      return rows.map(fromAssignmentTargetRow);
+    },
+    async replaceAssignmentTargets(workspaceId, targets) {
+      await executor.execute(DELETE_ASSIGNMENT_TARGETS_SQL, [workspaceId]);
+
+      for (const target of targets) {
+        const row = toAssignmentTargetRow({ ...target, workspaceId });
+        await executor.execute(INSERT_ASSIGNMENT_TARGET_SQL, toAssignmentTargetParams(row));
+      }
+    },
     async readSyncState(workspaceId) {
       const rows = await executor.select<SyncStateRow>(SELECT_SYNC_STATE_SQL, [workspaceId]);
       const row = rows[0];
@@ -412,6 +540,13 @@ export function createMemorySqlExecutor(): SqlExecutor {
   const createdTables = new Set<string>();
   const tasks = new Map<string, TaskRow>();
   const syncStates = new Map<string, SyncStateRow>();
+  const assignmentTargets = new Map<string, AssignmentTargetRow>();
+
+  function ensureAssignmentTargetsTable() {
+    if (!createdTables.has("assignment_targets")) {
+      throw new Error("no such table: assignment_targets");
+    }
+  }
 
   return {
     async execute(query: string, params: unknown[] = []) {
@@ -424,6 +559,11 @@ export function createMemorySqlExecutor(): SqlExecutor {
 
       if (normalized === normalizeSql(CREATE_SYNC_STATE_TABLE_SQL)) {
         createdTables.add("sync_state");
+        return;
+      }
+
+      if (normalized === normalizeSql(CREATE_ASSIGNMENT_TARGETS_TABLE_SQL)) {
+        createdTables.add("assignment_targets");
         return;
       }
 
@@ -449,6 +589,23 @@ export function createMemorySqlExecutor(): SqlExecutor {
         return;
       }
 
+      if (normalized === normalizeSql(DELETE_ASSIGNMENT_TARGETS_SQL)) {
+        ensureAssignmentTargetsTable();
+        const workspaceId = params[0];
+
+        if (typeof workspaceId !== "string") {
+          throw new Error("workspace_id must be a string");
+        }
+
+        for (const [key, row] of assignmentTargets.entries()) {
+          if (row.workspace_id === workspaceId) {
+            assignmentTargets.delete(key);
+          }
+        }
+
+        return;
+      }
+
       if (normalized === normalizeSql(MARK_TASK_SYNCED_SQL)) {
         const [syncedAt, taskId] = params;
 
@@ -467,6 +624,21 @@ export function createMemorySqlExecutor(): SqlExecutor {
           dirty: 0,
           last_synced_at: syncedAt
         });
+        return;
+      }
+
+      if (normalized === normalizeSql(INSERT_ASSIGNMENT_TARGET_SQL)) {
+        ensureAssignmentTargetsTable();
+        const row = assignmentTargetRowFromParams(params);
+        const key = `${row.workspace_id}:${row.id}`;
+
+        if (assignmentTargets.has(key)) {
+          throw new Error(
+            "UNIQUE constraint failed: assignment_targets.workspace_id, assignment_targets.id"
+          );
+        }
+
+        assignmentTargets.set(key, row);
         return;
       }
 
@@ -512,6 +684,19 @@ export function createMemorySqlExecutor(): SqlExecutor {
 
         const row = syncStates.get(workspaceId);
         return row ? ([{ ...row }] as T[]) : [];
+      }
+
+      if (normalized === normalizeSql(SELECT_ASSIGNMENT_TARGETS_SQL)) {
+        ensureAssignmentTargetsTable();
+        const workspaceId = params[0];
+
+        if (typeof workspaceId !== "string") {
+          throw new Error("workspace_id must be a string");
+        }
+
+        return assignmentTargetsForWorkspace(assignmentTargets, workspaceId).map(
+          cloneAssignmentTargetRow
+        ) as T[];
       }
 
       throw new Error(`Unsupported SQL select: ${normalized}`);
@@ -607,6 +792,47 @@ function syncStateRowFromParams(params: unknown[]): SyncStateRow {
   };
 }
 
+function assignmentTargetRowFromParams(params: unknown[]): AssignmentTargetRow {
+  const [
+    workspaceId,
+    id,
+    name,
+    kind,
+    source,
+    clientType,
+    online,
+    lastSeenAt,
+    isCurrent,
+    sortOrder
+  ] = params;
+
+  if (
+    typeof workspaceId !== "string" ||
+    typeof id !== "string" ||
+    typeof name !== "string" ||
+    typeof kind !== "string" ||
+    typeof source !== "string" ||
+    typeof online !== "number" ||
+    typeof isCurrent !== "number" ||
+    typeof sortOrder !== "number"
+  ) {
+    throw new Error("assignment target params are invalid");
+  }
+
+  return {
+    workspace_id: workspaceId,
+    id,
+    name,
+    kind: kind as AssignmentTarget["kind"],
+    source: source as AssignmentTarget["source"],
+    client_type: stringOrNull(clientType),
+    online,
+    last_seen_at: stringOrNull(lastSeenAt),
+    is_current: isCurrent,
+    sort_order: sortOrder
+  };
+}
+
 function tasksForWorkspace(tasks: Map<string, TaskRow>, workspaceId: string): TaskRow[] {
   return [...tasks.values()]
     .filter((task) => task.workspace_id === workspaceId)
@@ -615,6 +841,43 @@ function tasksForWorkspace(tasks: Map<string, TaskRow>, workspaceId: string): Ta
 
 function cloneTaskRow(task: TaskRow): TaskRow {
   return { ...task };
+}
+
+function assignmentTargetsForWorkspace(
+  targets: Map<string, AssignmentTargetRow>,
+  workspaceId: string
+): AssignmentTargetRow[] {
+  return [...targets.values()]
+    .filter((target) => target.workspace_id === workspaceId)
+    .sort((left, right) => {
+      if (left.is_current !== right.is_current) {
+        return right.is_current - left.is_current;
+      }
+
+      if (left.online !== right.online) {
+        return right.online - left.online;
+      }
+
+      if (left.sort_order !== right.sort_order) {
+        return left.sort_order - right.sort_order;
+      }
+
+      // SQLite's default `order by name asc` is deterministic but not locale-aware;
+      // use code-unit comparison here to keep the in-memory executor stable.
+      if (left.name < right.name) {
+        return -1;
+      }
+
+      if (left.name > right.name) {
+        return 1;
+      }
+
+      return 0;
+    });
+}
+
+function cloneAssignmentTargetRow(row: AssignmentTargetRow): AssignmentTargetRow {
+  return { ...row };
 }
 
 function stringOrNull(value: unknown): string | null {

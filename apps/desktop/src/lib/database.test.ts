@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { TaskRecord } from "@tasklist/core";
+import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
 
 import {
   createDesktopDatabase,
@@ -33,7 +33,15 @@ describe("desktop database", () => {
 
     await database.initialize();
 
-    expect(executor.tables()).toEqual(["sync_state", "tasks"]);
+    expect(executor.tables()).toEqual(["assignment_targets", "sync_state", "tasks"]);
+  });
+
+  it("throws when assignment target cache is accessed before initialization", async () => {
+    const database = createDesktopDatabase(createMemorySqlExecutor());
+
+    await expect(database.listAssignmentTargets("ws-desktop")).rejects.toThrow(
+      "no such table: assignment_targets"
+    );
   });
 
   it("persists and reloads a task with dirty sync metadata", async () => {
@@ -115,5 +123,180 @@ describe("desktop database", () => {
     expect(loader).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith("select 1", undefined);
     expect(select).toHaveBeenCalledWith("select 2", undefined);
+  });
+
+  it("replaces assignment targets for one workspace", async () => {
+    const executor = createMemorySqlExecutor();
+    const database = createDesktopDatabase(executor);
+    await database.initialize();
+
+    await database.replaceAssignmentTargets("ws-desktop", [
+      {
+        id: "me",
+        workspaceId: "ws-desktop",
+        name: "当前账号",
+        kind: "self",
+        source: "cloud",
+        clientType: "desktop-app",
+        online: true,
+        lastSeenAt: "2026-05-15T08:00:00.000Z",
+        isCurrent: true,
+        sortOrder: 0
+      } satisfies AssignmentTarget
+    ]);
+
+    expect(await database.listAssignmentTargets("ws-desktop")).toEqual([
+      {
+        id: "me",
+        workspaceId: "ws-desktop",
+        name: "当前账号",
+        kind: "self",
+        source: "cloud",
+        clientType: "desktop-app",
+        online: true,
+        lastSeenAt: "2026-05-15T08:00:00.000Z",
+        isCurrent: true,
+        sortOrder: 0
+      }
+    ]);
+  });
+
+  it("rejects duplicate assignment targets in the same workspace", async () => {
+    const database = createDesktopDatabase(createMemorySqlExecutor());
+    await database.initialize();
+
+    await expect(
+      database.replaceAssignmentTargets("ws-desktop", [
+        {
+          id: "me",
+          workspaceId: "ws-desktop",
+          name: "当前账号",
+          kind: "self",
+          source: "cloud",
+          clientType: "desktop-app",
+          online: true,
+          lastSeenAt: "2026-05-15T08:00:00.000Z",
+          isCurrent: true,
+          sortOrder: 0
+        },
+        {
+          id: "me",
+          workspaceId: "ws-desktop",
+          name: "当前账号",
+          kind: "self",
+          source: "cloud",
+          clientType: "desktop-app",
+          online: true,
+          lastSeenAt: "2026-05-15T08:00:00.000Z",
+          isCurrent: true,
+          sortOrder: 0
+        }
+      ])
+    ).rejects.toThrow(/UNIQUE constraint failed/);
+  });
+
+  it("normalizes assignment target workspaceId to the callsite to avoid cross-workspace pollution", async () => {
+    const database = createDesktopDatabase(createMemorySqlExecutor());
+    await database.initialize();
+
+    await database.replaceAssignmentTargets("ws-1", [
+      {
+        id: "user-2",
+        workspaceId: "ws-2",
+        name: "Mina",
+        kind: "member",
+        source: "cloud",
+        clientType: null,
+        online: true,
+        lastSeenAt: "2026-05-15T08:10:00.000Z",
+        isCurrent: false,
+        sortOrder: 20
+      }
+    ]);
+
+    expect(await database.listAssignmentTargets("ws-1")).toEqual([
+      expect.objectContaining({
+        id: "user-2",
+        workspaceId: "ws-1"
+      })
+    ]);
+    expect(await database.listAssignmentTargets("ws-2")).toEqual([]);
+  });
+
+  it("sorts assignment targets by isCurrent > online > sortOrder > name", async () => {
+    const executor = createMemorySqlExecutor();
+    const database = createDesktopDatabase(executor);
+    await database.initialize();
+
+    await database.replaceAssignmentTargets("ws-desktop", [
+      {
+        id: "t-online-z",
+        workspaceId: "ws-desktop",
+        name: "Zed",
+        kind: "member",
+        source: "cloud",
+        clientType: null,
+        online: true,
+        lastSeenAt: "2026-05-15T08:10:00.000Z",
+        isCurrent: false,
+        sortOrder: 10
+      },
+      {
+        id: "t-online-a",
+        workspaceId: "ws-desktop",
+        name: "Amy",
+        kind: "member",
+        source: "cloud",
+        clientType: null,
+        online: true,
+        lastSeenAt: "2026-05-15T08:10:00.000Z",
+        isCurrent: false,
+        sortOrder: 10
+      },
+      {
+        id: "t-offline-first",
+        workspaceId: "ws-desktop",
+        name: "Bob",
+        kind: "member",
+        source: "cloud",
+        clientType: null,
+        online: false,
+        lastSeenAt: null,
+        isCurrent: false,
+        sortOrder: 0
+      },
+      {
+        id: "t-current-offline",
+        workspaceId: "ws-desktop",
+        name: "Current",
+        kind: "self",
+        source: "cloud",
+        clientType: "desktop-app",
+        online: false,
+        lastSeenAt: "2026-05-15T08:00:00.000Z",
+        isCurrent: true,
+        sortOrder: 999
+      },
+      {
+        id: "t-online-sort-0",
+        workspaceId: "ws-desktop",
+        name: "Aaron",
+        kind: "member",
+        source: "cloud",
+        clientType: null,
+        online: true,
+        lastSeenAt: null,
+        isCurrent: false,
+        sortOrder: 0
+      }
+    ]);
+
+    expect((await database.listAssignmentTargets("ws-desktop")).map((t) => t.id)).toEqual([
+      "t-current-offline",
+      "t-online-sort-0",
+      "t-online-a",
+      "t-online-z",
+      "t-offline-first"
+    ]);
   });
 });
