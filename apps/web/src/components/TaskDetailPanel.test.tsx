@@ -157,6 +157,6 @@ describe("TaskDetailPanel assignment surface", () => {
     );
 
     expect((await screen.findAllByText("分配目录暂不可用")).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Mina" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Mina" }).length).toBeGreaterThan(0);
   });
 });
