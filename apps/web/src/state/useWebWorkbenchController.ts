@@ -1,7 +1,7 @@
 import type { AssignmentTarget, TaskPriority, TaskRecord, TaskStatus } from "@tasklist/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { fetchWorkspaceSnapshot, pushTaskUpsert } from "../lib/cloudApi";
+import { fetchWorkspaceSnapshot, pushTaskDelete, pushTaskUpsert } from "../lib/cloudApi";
 import { fetchAssignmentTargets } from "../lib/assignmentDirectoryClient";
 import {
   loadWorkbenchPrefs,
@@ -609,6 +609,66 @@ export function useWebWorkbenchController() {
     }
   }
 
+  async function deleteTask(taskId: string) {
+    if (taskMutationLockRef.current !== null) {
+      return false;
+    }
+
+    const currentTask = tasks.find((task) => task.id === taskId);
+
+    if (!currentTask) {
+      return false;
+    }
+
+    const previousTasks = tasks;
+    const previousSelectedTaskId = selectedTaskId;
+    const nextTasks = tasks.filter((task) => task.id !== taskId);
+    const nextSortedTasks = sortTasks(nextTasks);
+    const nextVisibleTasks = getVisibleTasks({
+      tasks: nextSortedTasks,
+      onlyMine,
+      search,
+      versionId,
+      quickFilter,
+      currentAssigneeId: currentAssigneeIdForFilters
+    });
+    const nextSelectedTaskId =
+      selectedTaskId === taskId
+        ? nextVisibleTasks[0]?.id ?? null
+        : selectedTaskId;
+
+    taskMutationLockRef.current = taskId;
+    selectionPolicyRef.current = "prefer-visible";
+    setTasks(nextSortedTasks);
+    setSelectedTaskId(nextSelectedTaskId);
+    setTaskDetailsPendingTaskId(taskId);
+    setSyncStatus("syncing");
+    setSyncMessage("正在删除任务");
+    setAssignmentMessageState(null);
+    setTaskDetailsMessageState(null);
+
+    try {
+      await pushTaskDelete(undefined, DEFAULT_WORKSPACE_ID, taskId);
+      setTaskDetailsPendingTaskId(null);
+      taskMutationLockRef.current = null;
+      setSyncStatus("synced");
+      setSyncMessage("任务已同步到云端");
+      return true;
+    } catch {
+      setTaskDetailsPendingTaskId(null);
+      taskMutationLockRef.current = null;
+      setTasks(previousTasks);
+      setSelectedTaskId(previousSelectedTaskId);
+      setSyncStatus("error");
+      setSyncMessage("任务同步失败");
+      setTaskDetailsMessageState({
+        taskId,
+        message: "任务删除失败，请重试"
+      });
+      return false;
+    }
+  }
+
   return {
     workspaceId: DEFAULT_WORKSPACE_ID,
     currentAssigneeId: currentAssigneeIdForFilters,
@@ -640,6 +700,7 @@ export function useWebWorkbenchController() {
     assignTask,
     clearTaskAssignee,
     updateTaskDetails,
+    deleteTask,
     createTask,
     setOnlyMine,
     setSearch,

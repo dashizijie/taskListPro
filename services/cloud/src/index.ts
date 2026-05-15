@@ -8,6 +8,8 @@ import {
 import {
   SYNC_CHANNELS,
   createSnapshotResponse,
+  type DeleteMessage,
+  type DeleteRequest,
   type SnapshotResponse,
   type UpsertMessage,
   type UpsertRequest,
@@ -259,6 +261,97 @@ export function buildServer() {
     }
   );
 
+  app.post<{ Body: DeleteRequest }>(
+    "/api/v1/sync/delete",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["workspaceId", "messages"],
+          additionalProperties: false,
+          properties: {
+            workspaceId: { type: "string" },
+            messages: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: [
+                  "channel",
+                  "action",
+                  "workspaceId",
+                  "entityType",
+                  "entityId",
+                  "createdAt",
+                  "payload"
+                ],
+                properties: {
+                  channel: {
+                    type: "string",
+                    enum: [...SYNC_CHANNELS]
+                  },
+                  action: {
+                    type: "string",
+                    enum: ["delete"]
+                  },
+                  workspaceId: { type: "string" },
+                  entityType: {
+                    type: "string",
+                    const: "task"
+                  },
+                  entityId: { type: "string" },
+                  createdAt: { type: "string" },
+                  payload: {
+                    type: "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    async (request, reply): Promise<UpsertResponse> => {
+      if (request.body.messages.length === 0) {
+        reply.code(400);
+
+        return {
+          accepted: [],
+          cursor: formatCursor(request.body.workspaceId, cursors.get(request.body.workspaceId) ?? 0)
+        };
+      }
+
+      const liveWorkspaceTasks = store.get(request.body.workspaceId) ?? new Map<string, TaskRecord>();
+      const nextWorkspaceTasks = new Map(liveWorkspaceTasks);
+      const accepted: string[] = [];
+
+      for (const message of request.body.messages as DeleteMessage[]) {
+        if (!isConsistentDeleteMessage(request.body.workspaceId, message)) {
+          reply.code(400);
+
+          return {
+            accepted: [],
+            cursor: formatCursor(request.body.workspaceId, cursors.get(request.body.workspaceId) ?? 0)
+          };
+        }
+
+        nextWorkspaceTasks.delete(message.entityId);
+        accepted.push(message.entityId);
+      }
+
+      store.set(request.body.workspaceId, nextWorkspaceTasks);
+      const nextCursorValue = (cursors.get(request.body.workspaceId) ?? 0) + 1;
+      cursors.set(request.body.workspaceId, nextCursorValue);
+
+      reply.code(200);
+
+      return {
+        accepted,
+        cursor: formatCursor(request.body.workspaceId, nextCursorValue)
+      };
+    }
+  );
+
   return app;
 }
 
@@ -274,6 +367,17 @@ function isConsistentUpsertMessage(
     requestWorkspaceId === message.workspaceId &&
     requestWorkspaceId === message.payload.workspaceId &&
     message.entityId === message.payload.id
+  );
+}
+
+function isConsistentDeleteMessage(
+  requestWorkspaceId: string,
+  message: DeleteMessage
+): boolean {
+  return (
+    requestWorkspaceId === message.workspaceId &&
+    message.action === "delete" &&
+    message.payload === null
   );
 }
 

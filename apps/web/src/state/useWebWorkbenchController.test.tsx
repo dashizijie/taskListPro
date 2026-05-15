@@ -8,15 +8,18 @@ import { useWebWorkbenchController } from "./useWebWorkbenchController";
 const {
   fetchWorkspaceSnapshotMock,
   pushTaskUpsertMock,
+  pushTaskDeleteMock,
   fetchAssignmentTargetsMock
 } = vi.hoisted(() => ({
   fetchWorkspaceSnapshotMock: vi.fn(),
   pushTaskUpsertMock: vi.fn(),
+  pushTaskDeleteMock: vi.fn(),
   fetchAssignmentTargetsMock: vi.fn()
 }));
 
 vi.mock("../lib/cloudApi", () => ({
   fetchWorkspaceSnapshot: fetchWorkspaceSnapshotMock,
+  pushTaskDelete: pushTaskDeleteMock,
   pushTaskUpsert: pushTaskUpsertMock
 }));
 
@@ -116,6 +119,8 @@ function ControllerHarness() {
       >
         UpdateTaskQuickState
       </button>
+      <button onClick={() => void controller.deleteTask("task-1")}>DeleteTask1</button>
+      <button onClick={() => void controller.deleteTask("task-2")}>DeleteTask2</button>
       <button onClick={() => void controller.assignToCurrentUser("task-1")}>AssignSelf</button>
       <button
         onClick={() =>
@@ -171,6 +176,7 @@ describe("useWebWorkbenchController", () => {
     localStorage.clear();
     fetchWorkspaceSnapshotMock.mockReset();
     pushTaskUpsertMock.mockReset();
+    pushTaskDeleteMock.mockReset();
     fetchAssignmentTargetsMock.mockReset();
 
     fetchWorkspaceSnapshotMock.mockResolvedValue({
@@ -183,6 +189,11 @@ describe("useWebWorkbenchController", () => {
       workspaceId: "ws-web",
       accepted: ["task-1"],
       cursor: "cursor-2"
+    });
+    pushTaskDeleteMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      accepted: ["task-1"],
+      cursor: "cursor-3"
     });
   });
 
@@ -576,5 +587,70 @@ describe("useWebWorkbenchController", () => {
         status: "done"
       })
     );
+  });
+
+  it("optimistically deletes a task, syncs deletion, and selects the next visible task", async () => {
+    let resolveDelete!: () => void;
+    const pendingDelete = new Promise((resolve) => {
+      resolveDelete = () => resolve(undefined);
+    });
+
+    fetchWorkspaceSnapshotMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      cursor: "cursor-5",
+      tasks: [
+        createSnapshotTask(),
+        {
+          ...createSnapshotTask(),
+          id: "task-2",
+          title: "删除后保留的任务",
+          sortIndex: 20
+        }
+      ]
+    });
+    pushTaskDeleteMock.mockImplementationOnce(() => pendingDelete);
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "DeleteTask1" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")
+      ).not.toBeInTheDocument();
+      expect(screen.getByText("task-2")).toBeInTheDocument();
+      expect(screen.getByText("删除后保留的任务")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("正在删除任务")).toBeInTheDocument();
+    expect(pushTaskDeleteMock).toHaveBeenCalledWith(undefined, "ws-web", "task-1");
+
+    resolveDelete();
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+  });
+
+  it("rolls back task deletion when the Cloud delete fails", async () => {
+    pushTaskDeleteMock.mockRejectedValueOnce(new Error("boom"));
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "DeleteTask1" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")
+      ).toBeInTheDocument();
+      expect(screen.getByText("任务删除失败，请重试")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("任务同步失败")).toBeInTheDocument();
   });
 });

@@ -581,6 +581,11 @@
   color: var(--wb-muted);
 }
 
+.detail-panel__action--danger {
+  border-color: rgba(150, 54, 41, 0.32);
+  color: #963629;
+}
+
 .detail-panel__assignment-targets {
   display: grid;
   gap: 8px;

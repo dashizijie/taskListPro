@@ -27,6 +27,7 @@ interface TaskDetailPanelProps {
   onClearTaskAssignee: (taskId: string) => void;
   onRetryAssignmentDirectory: () => void;
   onUpdateTaskDetails: (taskId: string, details: TaskDetailUpdate) => void;
+  onDeleteTask: (taskId: string) => void;
 }
 
 function formatUpdatedAt(updatedAt: string) {
@@ -65,7 +66,8 @@ export function TaskDetailPanel({
   onAssignTask,
   onClearTaskAssignee,
   onRetryAssignmentDirectory,
-  onUpdateTaskDetails
+  onUpdateTaskDetails,
+  onDeleteTask
 }: TaskDetailPanelProps) {
   const [titleDraft, setTitleDraft] = useState(task?.title ?? "");
   const [priorityDraft, setPriorityDraft] = useState<TaskPriority>(task?.priority ?? "B");
@@ -160,6 +162,18 @@ export function TaskDetailPanel({
               }
             >
               {task.status === "done" ? "恢复待办" : "标记完成"}
+            </button>
+            <button
+              type="button"
+              className="detail-panel__action detail-panel__action--danger"
+              disabled={taskDetailsDisabled}
+              onClick={() => {
+                if (window.confirm("确认删除这条任务？")) {
+                  onDeleteTask(task.id);
+                }
+              }}
+            >
+              删除任务
             </button>
           </div>
         </section>

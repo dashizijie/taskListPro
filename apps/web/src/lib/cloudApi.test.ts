@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchWorkspaceSnapshot, pushTaskUpsert } from "./cloudApi";
+import { fetchWorkspaceSnapshot, pushTaskDelete, pushTaskUpsert } from "./cloudApi";
 
 describe("fetchWorkspaceSnapshot", () => {
   afterEach(() => {
@@ -136,6 +136,58 @@ describe("pushTaskUpsert", () => {
           entityType: "task",
           entityId: "task-1",
           payload: task
+        })
+      ]
+    });
+  });
+});
+
+describe("pushTaskDelete", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("posts a task delete message to the cloud api", async () => {
+    const responseBody = {
+      accepted: ["task-1"],
+      cursor: "ws-1:3"
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => responseBody
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      pushTaskDelete("https://cloud.example/base/", "ws-1", "task-1")
+    ).resolves.toEqual(responseBody);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const [requestUrl, requestInit] = fetchMock.mock.calls[0] as [
+      string,
+      RequestInit
+    ];
+
+    expect(requestUrl).toBe("https://cloud.example/api/v1/sync/delete");
+    expect(requestInit).toMatchObject({
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json"
+      }
+    });
+    expect(JSON.parse(String(requestInit.body))).toEqual({
+      workspaceId: "ws-1",
+      messages: [
+        expect.objectContaining({
+          channel: "cloud",
+          action: "delete",
+          workspaceId: "ws-1",
+          entityType: "task",
+          entityId: "task-1",
+          payload: null
         })
       ]
     });

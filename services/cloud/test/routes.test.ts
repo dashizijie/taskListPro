@@ -267,6 +267,54 @@ describe("cloud routes", () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it("deletes a stored task and removes it from the workspace snapshot", async () => {
+    await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [validMessage]
+      }
+    });
+
+    const deleteResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/delete",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [
+          {
+            channel: "cloud",
+            action: "delete",
+            workspaceId: "ws-1",
+            entityType: "task",
+            entityId: "task-1",
+            createdAt: "2026-05-14T11:00:00.000Z",
+            payload: null
+          }
+        ]
+      }
+    });
+
+    expect(deleteResponse.statusCode).toBe(200);
+    expect(deleteResponse.json()).toEqual({
+      accepted: ["task-1"],
+      cursor: "ws-1:2"
+    });
+
+    const snapshotResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/sync/snapshot/ws-1"
+    });
+
+    expect(snapshotResponse.statusCode).toBe(200);
+    expect(snapshotResponse.json()).toEqual({
+      workspaceId: "ws-1",
+      cursor: "ws-1:2",
+      tasks: []
+    });
+  });
+
   it("rejects a mixed batch atomically and leaves an existing snapshot unchanged", async () => {
     await app.inject({
       method: "POST",

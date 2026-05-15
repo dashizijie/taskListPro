@@ -80,6 +80,11 @@ export interface UpsertRequest {
   messages: UpsertMessage[];
 }
 
+export interface DeleteRequest {
+  workspaceId: string;
+  messages: DeleteMessage[];
+}
+
 export interface UpsertResponse {
   accepted: string[];
   cursor: string;

@@ -72,6 +72,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
       />
     );
 
@@ -99,6 +100,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
       />
     );
 
@@ -119,6 +121,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
       />
     );
 
@@ -143,6 +146,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={onRetry}
         onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
       />
     );
 
@@ -168,6 +172,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
       />
     );
 
@@ -193,6 +198,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={onUpdateTaskDetails}
+        onDeleteTask={vi.fn()}
       />
     );
 
@@ -227,9 +233,41 @@ describe("TaskDetailPanel assignment surface", () => {
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
       />
     );
 
     expect(await screen.findByText("详情更新失败，请重试")).toBeInTheDocument();
+  });
+
+  it("confirms before deleting the selected task", async () => {
+    const onDeleteTask = vi.fn();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={onDeleteTask}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "删除任务" }));
+
+    expect(confirmSpy).toHaveBeenCalledWith("确认删除这条任务？");
+    expect(onDeleteTask).toHaveBeenCalledWith("task-1");
+
+    confirmSpy.mockRestore();
   });
 });
