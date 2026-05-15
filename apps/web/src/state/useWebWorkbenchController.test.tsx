@@ -218,7 +218,7 @@ describe("useWebWorkbenchController", () => {
   });
 
   it("does not self-assign before the current directory target is ready", async () => {
-    let resolveTargets: ((value: AssignmentTarget[]) => void) | null = null;
+    let resolveTargets!: (value: AssignmentTarget[]) => void;
     const pendingTargets = new Promise<AssignmentTarget[]>((resolve) => {
       resolveTargets = resolve;
     });
@@ -237,7 +237,7 @@ describe("useWebWorkbenchController", () => {
     expect(pushTaskUpsertMock).not.toHaveBeenCalled();
     expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
 
-    resolveTargets?.([createCurrentTarget({ id: "browser-self-9" })]);
+    resolveTargets([createCurrentTarget({ id: "browser-self-9" })]);
 
     await waitFor(() => {
       expect(screen.getByText("ready")).toBeInTheDocument();
@@ -321,7 +321,7 @@ describe("useWebWorkbenchController", () => {
   });
 
   it("blocks overlapping assignment writes until the active assignment sync completes", async () => {
-    let resolveUpsert: (() => void) | null = null;
+    let resolveUpsert!: () => void;
     const pendingUpsert = new Promise((resolve) => {
       resolveUpsert = () => resolve(undefined);
     });
@@ -342,7 +342,7 @@ describe("useWebWorkbenchController", () => {
 
     expect(pushTaskUpsertMock).toHaveBeenCalledTimes(1);
 
-    resolveUpsert?.();
+    resolveUpsert();
 
     await waitFor(() => {
       expect(screen.getByText("assignment-idle")).toBeInTheDocument();
@@ -387,7 +387,7 @@ describe("useWebWorkbenchController", () => {
   });
 
   it("blocks task creation while an assignment sync is in flight", async () => {
-    let resolveUpsert: (() => void) | null = null;
+    let resolveUpsert!: () => void;
     const pendingUpsert = new Promise((resolve) => {
       resolveUpsert = () => resolve(undefined);
     });
@@ -409,7 +409,7 @@ describe("useWebWorkbenchController", () => {
     expect(screen.queryByText(/并发新任务/)).not.toBeInTheDocument();
     expect(pushTaskUpsertMock).toHaveBeenCalledTimes(1);
 
-    resolveUpsert?.();
+    resolveUpsert();
 
     await waitFor(() => {
       expect(screen.getByText("assignment-idle")).toBeInTheDocument();

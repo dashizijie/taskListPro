@@ -9,7 +9,7 @@ export function WebWorkbench() {
   const controller = useWebWorkbenchController();
   const currentUserAssignmentDisabled =
     controller.isAssignmentMutating ||
-    controller.assignmentState !== "ready" ||
+    controller.assignmentState === "loading" ||
     controller.currentAssignmentTarget === null;
 
   function focusTaskComposer() {

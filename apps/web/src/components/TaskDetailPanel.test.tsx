@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
 
@@ -42,6 +42,10 @@ function createTarget(overrides?: Partial<AssignmentTarget>): AssignmentTarget {
 }
 
 describe("TaskDetailPanel assignment surface", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   it("renders assignment actions and directory targets when ready", async () => {
     render(
       <TaskDetailPanel
@@ -134,5 +138,25 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("分配更新失败，请重试")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "重试" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps preserved directory targets visible when refresh enters error state", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[createTarget()]}
+        assignmentState="error"
+        assignmentMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+      />
+    );
+
+    expect((await screen.findAllByText("分配目录暂不可用")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Mina" })).toBeInTheDocument();
   });
 });

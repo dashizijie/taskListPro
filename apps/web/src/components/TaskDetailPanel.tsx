@@ -45,6 +45,9 @@ export function TaskDetailPanel({
   onRetryAssignmentDirectory
 }: TaskDetailPanelProps) {
   const selectableTargets = assignmentTargets.filter((target) => !target.isCurrent);
+  const showDirectoryError = assignmentState === "error";
+  const showLoadingState = assignmentState === "loading";
+  const hasVisibleDirectoryTargets = selectableTargets.length > 0;
 
   if (!task) {
     return (
@@ -112,9 +115,7 @@ export function TaskDetailPanel({
             </button>
           </div>
 
-          {assignmentState === "loading" ? (
-            <p className="detail-panel__section-copy">正在加载可分配对象</p>
-          ) : assignmentState === "error" ? (
+          {showDirectoryError ? (
             <div className="detail-panel__assignment-error" role="group" aria-label="分配目录错误">
               <p className="detail-panel__section-copy">分配目录暂不可用</p>
               <button
@@ -125,7 +126,11 @@ export function TaskDetailPanel({
                 重试
               </button>
             </div>
-          ) : selectableTargets.length === 0 ? (
+          ) : null}
+
+          {showLoadingState ? (
+            <p className="detail-panel__section-copy">正在加载可分配对象</p>
+          ) : !hasVisibleDirectoryTargets ? (
             <p className="detail-panel__section-copy">当前暂无可分配对象</p>
           ) : (
             <ul className="detail-panel__assignment-targets" aria-label="可分配对象">

@@ -414,6 +414,10 @@ export function useWebWorkbenchController() {
     );
     const updatedTask = nextTasks.find((task) => task.id === taskId);
 
+    if (!updatedTask) {
+      return false;
+    }
+
     assignmentMutationLockRef.current = taskId;
 
     const nextSortedTasks = sortTasks(nextTasks);
