@@ -338,6 +338,7 @@
 }
 
 .task-row {
+  position: relative;
   width: 100%;
   border: 1px solid rgba(92, 72, 52, 0.1);
   border-radius: var(--wb-radius-lg);
@@ -405,6 +406,46 @@
 
 .task-row__quick-action:active {
   transform: translateY(0px);
+}
+
+.task-row__context-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% - 8px);
+  right: 14px;
+  min-width: 190px;
+  padding: 8px;
+  border: 1px solid var(--wb-line-strong);
+  border-radius: var(--wb-radius-md);
+  background:
+    linear-gradient(180deg, rgba(255, 252, 248, 0.98), rgba(242, 232, 220, 0.96));
+  box-shadow: 0 20px 45px rgba(62, 50, 38, 0.2);
+  display: grid;
+  gap: 4px;
+}
+
+.task-row__context-action {
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  padding: 0.62rem 0.7rem;
+  background: transparent;
+  color: var(--wb-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-row__context-action:hover {
+  background: rgba(63, 95, 99, 0.12);
+}
+
+.task-row__context-action:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+
+.task-row__context-action--danger {
+  color: #8a3d2b;
 }
 
 .task-row__badges {

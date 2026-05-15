@@ -105,6 +105,9 @@ export function WebWorkbench() {
             selectedTaskId={controller.selectedTaskId}
             onSelectTask={controller.setSelectedTaskId}
             onAssignToCurrentUser={controller.assignToCurrentUser}
+            onUpdateTaskDetails={controller.updateTaskDetails}
+            onMoveTaskToTop={controller.moveTaskToTop}
+            onDeleteTask={controller.deleteTask}
             assignmentDisabled={controller.isTaskMutating}
             currentUserAssignmentDisabled={currentUserAssignmentDisabled}
           />

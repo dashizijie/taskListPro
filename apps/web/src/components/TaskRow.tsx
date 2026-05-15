@@ -1,11 +1,17 @@
 import type { TaskRecord } from "@tasklist/core";
 import { formatAssigneeName } from "@tasklist/core";
+import { useState } from "react";
+
+type TaskRowUpdate = Partial<Pick<TaskRecord, "pinned">>;
 
 interface TaskRowProps {
   task: TaskRecord;
   isSelected: boolean;
   onSelect: () => void;
   onAssignToCurrentUser: (taskId: string) => void;
+  onUpdateTaskDetails: (taskId: string, details: TaskRowUpdate) => void;
+  onMoveTaskToTop: (taskId: string) => void;
+  onDeleteTask: (taskId: string) => void;
   assignmentDisabled: boolean;
   currentUserAssignmentDisabled: boolean;
 }
@@ -22,11 +28,31 @@ export function TaskRow({
   isSelected,
   onSelect,
   onAssignToCurrentUser,
+  onUpdateTaskDetails,
+  onMoveTaskToTop,
+  onDeleteTask,
   assignmentDisabled,
   currentUserAssignmentDisabled
 }: TaskRowProps) {
+  const [isContextMenuOpen, setIsContextMenuOpen] = useState(false);
+  const isTaskActionDisabled = assignmentDisabled;
+
+  function runContextAction(action: () => void) {
+    setIsContextMenuOpen(false);
+    action();
+  }
+
   return (
-    <div className={`task-row ${isSelected ? "task-row--selected" : ""}`}>
+    <div
+      role="listitem"
+      data-task-id={task.id}
+      className={`task-row ${isSelected ? "task-row--selected" : ""}`}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onSelect();
+        setIsContextMenuOpen(true);
+      }}
+    >
       <button
         type="button"
         className="task-row__select"
@@ -63,6 +89,69 @@ export function TaskRow({
       >
         分配给当前账号
       </button>
+
+      {isContextMenuOpen ? (
+        <div
+          role="menu"
+          aria-label={`${task.title} 操作菜单`}
+          className="task-row__context-menu"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="task-row__context-action"
+            onClick={() => runContextAction(onSelect)}
+          >
+            打开详情
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="task-row__context-action"
+            disabled={isTaskActionDisabled}
+            onClick={() =>
+              runContextAction(() =>
+                onUpdateTaskDetails(task.id, { pinned: !task.pinned })
+              )
+            }
+          >
+            {task.pinned ? "取消置顶" : "置顶任务"}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="task-row__context-action"
+            disabled={isTaskActionDisabled}
+            onClick={() => runContextAction(() => onMoveTaskToTop(task.id))}
+          >
+            移到顶部
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="task-row__context-action"
+            disabled={currentUserAssignmentDisabled}
+            onClick={() => runContextAction(() => onAssignToCurrentUser(task.id))}
+          >
+            分配给当前账号
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="task-row__context-action task-row__context-action--danger"
+            disabled={isTaskActionDisabled}
+            onClick={() =>
+              runContextAction(() => {
+                if (window.confirm("确认删除这条任务？")) {
+                  onDeleteTask(task.id);
+                }
+              })
+            }
+          >
+            删除任务
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

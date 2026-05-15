@@ -916,6 +916,277 @@ describe("WebWorkbench interactions", () => {
     });
   });
 
+  it("opens a Chinese task context menu and toggles pin from the selected row", async () => {
+    const deferredUpsert = createDeferredResponse<{
+      ok: boolean;
+      json: () => Promise<{
+        accepted: string[];
+        cursor: string;
+      }>;
+    }>();
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-context-pin",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "右键置顶任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      })
+      .mockImplementationOnce(() => deferredUpsert.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+
+    fireEvent.contextMenu(getTaskRow("task-1"));
+
+    const menu = screen.getByRole("menu", { name: "右键置顶任务 操作菜单" });
+
+    expect(within(menu).getByRole("menuitem", { name: "打开详情" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "置顶任务" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "移到顶部" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "分配给当前账号" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "删除任务" })).toBeInTheDocument();
+
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "置顶任务" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("menu", { name: "右键置顶任务 操作菜单" })).not.toBeInTheDocument();
+      expect(getTaskSelectButton("task-1")).toHaveTextContent("已置顶");
+    });
+    expect(screen.getByText("正在同步任务详情")).toBeInTheDocument();
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/upsert");
+
+    deferredUpsert.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-1"],
+        cursor: "cursor-context-pin-2"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+  });
+
+  it("moves a task to the top from the task context menu", async () => {
+    const deferredUpsert = createDeferredResponse<{
+      ok: boolean;
+      json: () => Promise<{
+        accepted: string[];
+        cursor: string;
+      }>;
+    }>();
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-context-move",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "当前顶部任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "右键前移任务",
+              priority: "A",
+              status: "doing",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T07:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      })
+      .mockImplementationOnce(() => deferredUpsert.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
+    });
+
+    fireEvent.contextMenu(getTaskRow("task-2"));
+    fireEvent.click(
+      within(screen.getByRole("menu", { name: "右键前移任务 操作菜单" })).getByRole("menuitem", {
+        name: "移到顶部"
+      })
+    );
+
+    await waitFor(() => {
+      expect(getTaskList().querySelector('[role="listitem"]:first-child')).toHaveAttribute("data-task-id", "task-2");
+    });
+    expect(screen.getByText("正在移动任务")).toBeInTheDocument();
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/upsert");
+
+    deferredUpsert.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-2"],
+        cursor: "cursor-context-move-2"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+  });
+
+  it("deletes a task from the task context menu after confirmation", async () => {
+    const deferredDelete = createDeferredResponse<{
+      ok: boolean;
+      json: () => Promise<{
+        accepted: string[];
+        cursor: string;
+      }>;
+    }>();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-context-delete",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "右键删除任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "右键删除后保留任务",
+              priority: "A",
+              status: "doing",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T07:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      })
+      .mockImplementationOnce(() => deferredDelete.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+
+    fireEvent.contextMenu(getTaskRow("task-1"));
+    fireEvent.click(
+      within(screen.getByRole("menu", { name: "右键删除任务 操作菜单" })).getByRole("menuitem", {
+        name: "删除任务"
+      })
+    );
+
+    await waitFor(() => {
+      expect(queryTaskSelectButton("task-1")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "右键删除后保留任务" })).toBeInTheDocument();
+    });
+    expect(confirmSpy).toHaveBeenCalledWith("确认删除这条任务？");
+    expect(screen.getByText("正在删除任务")).toBeInTheDocument();
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/delete");
+
+    deferredDelete.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-1"],
+        cursor: "cursor-context-delete-2"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+
+    confirmSpy.mockRestore();
+  });
+
   it("focuses the task composer with the N shortcut outside editable fields", async () => {
     fetchMock
       .mockResolvedValueOnce({
