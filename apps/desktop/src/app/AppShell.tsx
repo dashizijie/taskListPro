@@ -5,7 +5,6 @@ import { StatusCorner } from "../components/StatusCorner";
 import { TaskDetailDrawer } from "../components/TaskDetailDrawer";
 import { TaskList } from "../components/TaskList";
 import { ToolbarFilters } from "../components/ToolbarFilters";
-import { fetchSnapshot, pushDirtyTasks } from "../lib/cloudSyncClient";
 import {
   createDesktopDatabase,
   createLazySqlExecutor,
@@ -13,11 +12,17 @@ import {
   openTauriSqlExecutor
 } from "../lib/database";
 import { createSyncEngine } from "../lib/syncEngine";
+import { resolveDesktopTransport } from "../lib/syncTransport";
 import { useWorkbenchController } from "../state/useWorkbenchController";
 import "../styles/tokens.css";
 import "../styles/workbench.css";
 
 const isTestEnvironment = typeof process !== "undefined" && process.env.NODE_ENV === "test";
+const desktopSyncTransport = resolveDesktopTransport({
+  channel: getDesktopSyncTransportMode(),
+  cloudBaseUrl: getDesktopSyncBaseUrl("VITE_DESKTOP_CLOUD_BASE_URL", "http://localhost:3000"),
+  lanBaseUrl: getDesktopSyncBaseUrl("VITE_DESKTOP_LAN_BASE_URL", "http://127.0.0.1:4010")
+});
 const database = createDesktopDatabase(
   isTestEnvironment
     ? createMemorySqlExecutor()
@@ -25,10 +30,21 @@ const database = createDesktopDatabase(
 );
 const syncEngine = createSyncEngine({
   database,
-  fetchSnapshot,
-  pushDirtyTasks,
+  fetchSnapshot: desktopSyncTransport.fetchSnapshot,
+  pushDirtyTasks: desktopSyncTransport.pushDirtyTasks,
   now: () => new Date().toISOString()
 });
+
+function getDesktopSyncTransportMode(): "cloud" | "lan" {
+  return import.meta.env.VITE_DESKTOP_SYNC_TRANSPORT === "lan" ? "lan" : "cloud";
+}
+
+function getDesktopSyncBaseUrl(
+  envKey: "VITE_DESKTOP_CLOUD_BASE_URL" | "VITE_DESKTOP_LAN_BASE_URL",
+  fallback: string
+): string {
+  return import.meta.env[envKey] ?? fallback;
+}
 
 export function AppShell() {
   const controller = useWorkbenchController({
