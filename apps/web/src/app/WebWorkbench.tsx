@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import { TaskDetailPanel } from "../components/TaskDetailPanel";
 import { TaskList } from "../components/TaskList";
 import { TaskListHeader } from "../components/TaskListHeader";
@@ -20,6 +22,50 @@ export function WebWorkbench() {
       taskComposerInput.select();
     }
   }
+
+  useEffect(() => {
+    function isEditableEventTarget(target: EventTarget | null) {
+      return (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      );
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (isEditableEventTarget(event.target)) {
+        return;
+      }
+
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
+      if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        focusTaskComposer();
+        return;
+      }
+
+      if (
+        (event.key === "Delete" || event.key === "Backspace") &&
+        controller.selectedTask !== null &&
+        !controller.isTaskMutating
+      ) {
+        event.preventDefault();
+
+        if (window.confirm("确认删除这条任务？")) {
+          void controller.deleteTask(controller.selectedTask.id);
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [controller]);
 
   return (
     <div className="app-shell">

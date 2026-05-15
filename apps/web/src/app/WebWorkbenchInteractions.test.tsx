@@ -916,6 +916,155 @@ describe("WebWorkbench interactions", () => {
     });
   });
 
+  it("focuses the task composer with the N shortcut outside editable fields", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-shortcut-new",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "快捷键新建基准任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+
+    const composerInput = screen.getByRole("textbox", { name: "新任务标题" });
+
+    fireEvent.keyDown(window, { key: "n" });
+
+    expect(composerInput).toHaveFocus();
+
+    const searchInput = screen.getByRole("searchbox", { name: "搜索任务" });
+    searchInput.focus();
+
+    fireEvent.keyDown(searchInput, { key: "n" });
+
+    expect(searchInput).toHaveFocus();
+  });
+
+  it("deletes the selected task with the Delete shortcut outside editable fields", async () => {
+    const deferredDelete = createDeferredResponse<{
+      ok: boolean;
+      json: () => Promise<{
+        accepted: string[];
+        cursor: string;
+      }>;
+    }>();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-shortcut-delete",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "保留任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "快捷键删除任务",
+              priority: "A",
+              status: "doing",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T07:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      })
+      .mockImplementationOnce(() => deferredDelete.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
+    });
+
+    fireEvent.click(getTaskSelectButton("task-2"));
+    fireEvent.keyDown(window, { key: "Delete" });
+
+    await waitFor(() => {
+      expect(queryTaskSelectButton("task-2")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "保留任务" })).toBeInTheDocument();
+    });
+
+    expect(confirmSpy).toHaveBeenCalledWith("确认删除这条任务？");
+    expect(screen.getByText("正在删除任务")).toBeInTheDocument();
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/delete");
+
+    deferredDelete.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-2"],
+        cursor: "cursor-shortcut-delete-2"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+
+    confirmSpy.mockRestore();
+  });
+
   it("creates a new task from the list header and shows sync feedback", async () => {
     const deferredUpsert = createDeferredResponse<{
       ok: boolean;
