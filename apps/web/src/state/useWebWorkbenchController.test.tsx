@@ -79,6 +79,7 @@ function ControllerHarness() {
       <span>{controller.selectedTaskId ?? "no-selected-task"}</span>
       <span>{controller.selectedTask?.title ?? "no-selected-task-title"}</span>
       <span>{lastRefreshResult}</span>
+      <span>{`task-order:${controller.tasks.map((task) => task.id).join(">")}`}</span>
       <button
         onClick={async () => {
           const result = await controller.refreshAssignmentDirectory();
@@ -121,6 +122,7 @@ function ControllerHarness() {
       </button>
       <button onClick={() => void controller.deleteTask("task-1")}>DeleteTask1</button>
       <button onClick={() => void controller.deleteTask("task-2")}>DeleteTask2</button>
+      <button onClick={() => void controller.moveTaskToTop("task-2")}>MoveTask2ToTop</button>
       <button onClick={() => void controller.assignToCurrentUser("task-1")}>AssignSelf</button>
       <button
         onClick={() =>
@@ -648,6 +650,87 @@ describe("useWebWorkbenchController", () => {
         screen.getByText("task-1:修正浏览器分配状态:B:todo:none:none:false:false")
       ).toBeInTheDocument();
       expect(screen.getByText("任务删除失败，请重试")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("任务同步失败")).toBeInTheDocument();
+  });
+
+  it("moves a task to the top of the current sort order and syncs the changed task", async () => {
+    let resolveUpsert!: () => void;
+    const pendingUpsert = new Promise((resolve) => {
+      resolveUpsert = () => resolve(undefined);
+    });
+
+    fetchWorkspaceSnapshotMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      cursor: "cursor-6",
+      tasks: [
+        createSnapshotTask(),
+        {
+          ...createSnapshotTask(),
+          id: "task-2",
+          title: "需要移到顶部的任务",
+          sortIndex: 20
+        }
+      ]
+    });
+    pushTaskUpsertMock.mockImplementationOnce(() => pendingUpsert);
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+    expect(screen.getByText("task-order:task-1>task-2")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "MoveTask2ToTop" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-order:task-2>task-1")).toBeInTheDocument();
+      expect(screen.getByText("正在移动任务")).toBeInTheDocument();
+    });
+
+    expect(pushTaskUpsertMock).toHaveBeenCalledWith(
+      undefined,
+      "ws-web",
+      expect.objectContaining({
+        id: "task-2",
+        sortIndex: 0
+      })
+    );
+
+    resolveUpsert();
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+  });
+
+  it("rolls back moving a task to the top when the Cloud upsert fails", async () => {
+    fetchWorkspaceSnapshotMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      cursor: "cursor-7",
+      tasks: [
+        createSnapshotTask(),
+        {
+          ...createSnapshotTask(),
+          id: "task-2",
+          title: "移动失败任务",
+          sortIndex: 20
+        }
+      ]
+    });
+    pushTaskUpsertMock.mockRejectedValueOnce(new Error("boom"));
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "SelectTask2" }));
+    fireEvent.click(screen.getByRole("button", { name: "MoveTask2ToTop" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-order:task-1>task-2")).toBeInTheDocument();
+      expect(screen.getByText("任务移动失败，请重试")).toBeInTheDocument();
     });
 
     expect(screen.getByText("error")).toBeInTheDocument();

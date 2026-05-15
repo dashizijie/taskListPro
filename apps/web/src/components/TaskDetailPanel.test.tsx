@@ -73,6 +73,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
         onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
       />
     );
 
@@ -101,6 +102,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
         onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
       />
     );
 
@@ -122,6 +124,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
         onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
       />
     );
 
@@ -147,6 +150,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onRetryAssignmentDirectory={onRetry}
         onUpdateTaskDetails={vi.fn()}
         onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
       />
     );
 
@@ -173,6 +177,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
         onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
       />
     );
 
@@ -199,6 +204,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={onUpdateTaskDetails}
         onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
       />
     );
 
@@ -234,6 +240,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
         onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
       />
     );
 
@@ -260,6 +267,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onRetryAssignmentDirectory={vi.fn()}
         onUpdateTaskDetails={vi.fn()}
         onDeleteTask={onDeleteTask}
+        onMoveTaskToTop={vi.fn()}
       />
     );
 
@@ -269,5 +277,33 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(onDeleteTask).toHaveBeenCalledWith("task-1");
 
     confirmSpy.mockRestore();
+  });
+
+  it("calls move-to-top from the quick action strip", async () => {
+    const onMoveTaskToTop = vi.fn();
+
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={onMoveTaskToTop}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "移到顶部" }));
+
+    expect(onMoveTaskToTop).toHaveBeenCalledWith("task-1");
   });
 });

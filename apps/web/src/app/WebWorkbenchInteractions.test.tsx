@@ -821,6 +821,101 @@ describe("WebWorkbench interactions", () => {
     confirmSpy.mockRestore();
   });
 
+  it("moves the selected task to the top from the right panel", async () => {
+    const deferredUpsert = createDeferredResponse<{
+      ok: boolean;
+      json: () => Promise<{
+        accepted: string[];
+        cursor: string;
+      }>;
+    }>();
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-move",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "顶部任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "需要前移任务",
+              priority: "A",
+              status: "doing",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T07:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      })
+      .mockImplementationOnce(() => deferredUpsert.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
+    });
+
+    fireEvent.click(getTaskSelectButton("task-2"));
+
+    const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
+
+    fireEvent.click(within(detailPanel).getByRole("button", { name: "移到顶部" }));
+
+    await waitFor(() => {
+      const selectedTaskButton = getTaskList().querySelector(".task-row--selected .task-row__select");
+
+      expect(selectedTaskButton).toBeInstanceOf(HTMLButtonElement);
+      expect(selectedTaskButton).toHaveTextContent("需要前移任务");
+      expect(getTaskList().querySelector('[role="listitem"]:first-child')).toHaveAttribute("data-task-id", "task-2");
+    });
+    expect(screen.getByText("正在移动任务")).toBeInTheDocument();
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/upsert");
+
+    deferredUpsert.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-2"],
+        cursor: "cursor-move-2"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+  });
+
   it("creates a new task from the list header and shows sync feedback", async () => {
     const deferredUpsert = createDeferredResponse<{
       ok: boolean;

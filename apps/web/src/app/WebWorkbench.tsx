@@ -78,6 +78,7 @@ export function WebWorkbench() {
           onClearTaskAssignee={controller.clearTaskAssignee}
           onRetryAssignmentDirectory={controller.refreshAssignmentDirectory}
           onUpdateTaskDetails={controller.updateTaskDetails}
+          onMoveTaskToTop={controller.moveTaskToTop}
           onDeleteTask={controller.deleteTask}
         />
       </div>

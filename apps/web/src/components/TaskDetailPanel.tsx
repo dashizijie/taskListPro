@@ -27,6 +27,7 @@ interface TaskDetailPanelProps {
   onClearTaskAssignee: (taskId: string) => void;
   onRetryAssignmentDirectory: () => void;
   onUpdateTaskDetails: (taskId: string, details: TaskDetailUpdate) => void;
+  onMoveTaskToTop: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
 }
 
@@ -67,6 +68,7 @@ export function TaskDetailPanel({
   onClearTaskAssignee,
   onRetryAssignmentDirectory,
   onUpdateTaskDetails,
+  onMoveTaskToTop,
   onDeleteTask
 }: TaskDetailPanelProps) {
   const [titleDraft, setTitleDraft] = useState(task?.title ?? "");
@@ -142,6 +144,14 @@ export function TaskDetailPanel({
               onClick={() => onUpdateTaskDetails(task.id, { pinned: !task.pinned })}
             >
               {task.pinned ? "取消置顶" : "置顶任务"}
+            </button>
+            <button
+              type="button"
+              className="detail-panel__action"
+              disabled={taskDetailsDisabled}
+              onClick={() => onMoveTaskToTop(task.id)}
+            >
+              移到顶部
             </button>
             <button
               type="button"

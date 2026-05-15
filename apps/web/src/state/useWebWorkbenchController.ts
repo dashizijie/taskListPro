@@ -609,6 +609,76 @@ export function useWebWorkbenchController() {
     }
   }
 
+  async function moveTaskToTop(taskId: string) {
+    if (taskMutationLockRef.current !== null) {
+      return false;
+    }
+
+    const currentTask = tasks.find((task) => task.id === taskId);
+
+    if (!currentTask) {
+      return false;
+    }
+
+    const lowestSortIndex = Math.min(...tasks.map((task) => task.sortIndex));
+    const nextSortIndex = lowestSortIndex - 10;
+
+    if (currentTask.sortIndex === nextSortIndex) {
+      return true;
+    }
+
+    const previousTasks = tasks;
+    const previousSelectedTaskId = selectedTaskId;
+    const nextTasks = tasks.map((task) =>
+      task.id === taskId
+        ? {
+            ...task,
+            sortIndex: nextSortIndex,
+            updatedAt: new Date().toISOString()
+          }
+        : task
+    );
+    const updatedTask = nextTasks.find((task) => task.id === taskId);
+
+    if (!updatedTask) {
+      return false;
+    }
+
+    taskMutationLockRef.current = taskId;
+
+    const nextSortedTasks = sortTasks(nextTasks);
+
+    selectionPolicyRef.current = "prefer-visible";
+    setTasks(nextSortedTasks);
+    setSelectedTaskId(selectedTaskId);
+    setTaskDetailsPendingTaskId(taskId);
+    setSyncStatus("syncing");
+    setSyncMessage("正在移动任务");
+    setAssignmentMessageState(null);
+    setTaskDetailsMessageState(null);
+
+    try {
+      await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
+      setTaskDetailsPendingTaskId(null);
+      taskMutationLockRef.current = null;
+      setSyncStatus("synced");
+      setSyncMessage("任务已同步到云端");
+      return true;
+    } catch {
+      setTaskDetailsPendingTaskId(null);
+      taskMutationLockRef.current = null;
+      setTasks(previousTasks);
+      setSelectedTaskId(previousSelectedTaskId);
+      setSyncStatus("error");
+      setSyncMessage("任务同步失败");
+      setTaskDetailsMessageState({
+        taskId,
+        message: "任务移动失败，请重试"
+      });
+      return false;
+    }
+  }
+
   async function deleteTask(taskId: string) {
     if (taskMutationLockRef.current !== null) {
       return false;
@@ -700,6 +770,7 @@ export function useWebWorkbenchController() {
     assignTask,
     clearTaskAssignee,
     updateTaskDetails,
+    moveTaskToTop,
     deleteTask,
     createTask,
     setOnlyMine,
