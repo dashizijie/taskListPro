@@ -1,10 +1,19 @@
-import type { TaskRecord } from "@tasklist/core";
+import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
 import { formatAssigneeName } from "@tasklist/core";
 
 import { TaskAttachmentSection } from "./TaskAttachmentSection";
 
 interface TaskDetailPanelProps {
   task: TaskRecord | null;
+  assignmentTargets: AssignmentTarget[];
+  assignmentState: "loading" | "ready" | "error";
+  assignmentMessage: string | null;
+  assignmentDisabled: boolean;
+  currentUserAssignmentDisabled: boolean;
+  onAssignToCurrentUser: (taskId: string) => void;
+  onAssignTask: (taskId: string, target: AssignmentTarget) => void;
+  onClearTaskAssignee: (taskId: string) => void;
+  onRetryAssignmentDirectory: () => void;
 }
 
 function formatUpdatedAt(updatedAt: string) {
@@ -23,7 +32,20 @@ const statusLabels = {
   accepted: "已验收"
 } as const;
 
-export function TaskDetailPanel({ task }: TaskDetailPanelProps) {
+export function TaskDetailPanel({
+  task,
+  assignmentTargets,
+  assignmentState,
+  assignmentMessage,
+  assignmentDisabled,
+  currentUserAssignmentDisabled,
+  onAssignToCurrentUser,
+  onAssignTask,
+  onClearTaskAssignee,
+  onRetryAssignmentDirectory
+}: TaskDetailPanelProps) {
+  const selectableTargets = assignmentTargets.filter((target) => !target.isCurrent);
+
   if (!task) {
     return (
       <aside
@@ -67,9 +89,60 @@ export function TaskDetailPanel({ task }: TaskDetailPanelProps) {
               执行人
             </h3>
           </div>
-          <p className="detail-panel__section-value">
-            {formatAssigneeName(task.assigneeName)}
-          </p>
+          <p className="detail-panel__section-value">{formatAssigneeName(task.assigneeName)}</p>
+
+          {assignmentMessage ? <p className="detail-panel__section-copy">{assignmentMessage}</p> : null}
+
+          <div className="detail-panel__assignment-actions" role="group" aria-label="分配操作">
+            <button
+              type="button"
+              className="detail-panel__action"
+              disabled={currentUserAssignmentDisabled}
+              onClick={() => onAssignToCurrentUser(task.id)}
+            >
+              分配给当前账号
+            </button>
+            <button
+              type="button"
+              className="detail-panel__action"
+              disabled={assignmentDisabled}
+              onClick={() => onClearTaskAssignee(task.id)}
+            >
+              取消分配
+            </button>
+          </div>
+
+          {assignmentState === "loading" ? (
+            <p className="detail-panel__section-copy">正在加载可分配对象</p>
+          ) : assignmentState === "error" ? (
+            <div className="detail-panel__assignment-error" role="group" aria-label="分配目录错误">
+              <p className="detail-panel__section-copy">分配目录暂不可用</p>
+              <button
+                type="button"
+                className="detail-panel__action detail-panel__action--secondary"
+                onClick={onRetryAssignmentDirectory}
+              >
+                重试
+              </button>
+            </div>
+          ) : selectableTargets.length === 0 ? (
+            <p className="detail-panel__section-copy">当前暂无可分配对象</p>
+          ) : (
+            <ul className="detail-panel__assignment-targets" aria-label="可分配对象">
+              {selectableTargets.map((target) => (
+                <li key={target.id}>
+                  <button
+                    type="button"
+                    className="detail-panel__assignment-target"
+                    disabled={assignmentDisabled}
+                    onClick={() => onAssignTask(task.id, target)}
+                  >
+                    {target.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="detail-panel__section" aria-labelledby="detail-version-heading">

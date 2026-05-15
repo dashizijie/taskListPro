@@ -67,6 +67,8 @@ function ControllerHarness() {
     <div>
       <span>{controller.assignmentState}</span>
       <span>{controller.assignmentMessage ?? "no-assignment-message"}</span>
+      <span>{controller.assignmentPendingTaskId ?? "no-assignment-pending-task"}</span>
+      <span>{controller.isAssignmentMutating ? "assignment-busy" : "assignment-idle"}</span>
       <span>{controller.syncStatus}</span>
       <span>{controller.syncMessage}</span>
       <span>{controller.currentAssignmentTarget?.id ?? "no-current-target"}</span>
@@ -81,6 +83,7 @@ function ControllerHarness() {
       >
         RefreshDirectory
       </button>
+      <button onClick={() => void controller.createTask("并发新任务")}>CreateTask</button>
       <button onClick={() => void controller.assignToCurrentUser("task-1")}>AssignSelf</button>
       <button
         onClick={() =>
@@ -214,6 +217,34 @@ describe("useWebWorkbenchController", () => {
     );
   });
 
+  it("does not self-assign before the current directory target is ready", async () => {
+    let resolveTargets: ((value: AssignmentTarget[]) => void) | null = null;
+    const pendingTargets = new Promise<AssignmentTarget[]>((resolve) => {
+      resolveTargets = resolve;
+    });
+
+    fetchAssignmentTargetsMock.mockReturnValueOnce(pendingTargets);
+
+    render(<ControllerHarness />);
+
+    await waitFor(() => {
+      expect(screen.getByText("loading")).toBeInTheDocument();
+      expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
+
+    expect(pushTaskUpsertMock).not.toHaveBeenCalled();
+    expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
+
+    resolveTargets?.([createCurrentTarget({ id: "browser-self-9" })]);
+
+    await waitFor(() => {
+      expect(screen.getByText("ready")).toBeInTheDocument();
+      expect(screen.getByText("browser-self-9")).toBeInTheDocument();
+    });
+  });
+
   it("preserves cached directory targets when manual refresh fails and returns false", async () => {
     render(<ControllerHarness />);
 
@@ -287,5 +318,113 @@ describe("useWebWorkbenchController", () => {
       expect(screen.getByText("task-1")).toBeInTheDocument();
       expect(screen.getByText("修正浏览器分配状态")).toBeInTheDocument();
     });
+  });
+
+  it("blocks overlapping assignment writes until the active assignment sync completes", async () => {
+    let resolveUpsert: (() => void) | null = null;
+    const pendingUpsert = new Promise((resolve) => {
+      resolveUpsert = () => resolve(undefined);
+    });
+
+    pushTaskUpsertMock.mockImplementationOnce(() => pendingUpsert);
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
+    fireEvent.click(screen.getByRole("button", { name: "AssignMina" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("assignment-busy")).toBeInTheDocument();
+      expect(screen.getByText("task-1:user-current-7:当前账号")).toBeInTheDocument();
+    });
+
+    expect(pushTaskUpsertMock).toHaveBeenCalledTimes(1);
+
+    resolveUpsert?.();
+
+    await waitFor(() => {
+      expect(screen.getByText("assignment-idle")).toBeInTheDocument();
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+  });
+
+  it("shows assignment failure copy only for the task that failed", async () => {
+    fetchWorkspaceSnapshotMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      cursor: "cursor-3",
+      tasks: [
+        createSnapshotTask(),
+        {
+          ...createSnapshotTask(),
+          id: "task-2",
+          title: "第二条任务",
+          sortIndex: 20
+        }
+      ]
+    });
+    pushTaskUpsertMock.mockRejectedValueOnce(new Error("boom"));
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("分配更新失败，请重试")).toBeInTheDocument();
+      expect(screen.getByText("task-1")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "SelectTask2" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-2")).toBeInTheDocument();
+      expect(screen.getByText("第二条任务")).toBeInTheDocument();
+      expect(screen.getByText("no-assignment-message")).toBeInTheDocument();
+    });
+  });
+
+  it("blocks task creation while an assignment sync is in flight", async () => {
+    let resolveUpsert: (() => void) | null = null;
+    const pendingUpsert = new Promise((resolve) => {
+      resolveUpsert = () => resolve(undefined);
+    });
+
+    pushTaskUpsertMock.mockImplementationOnce(() => pendingUpsert);
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "AssignSelf" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("assignment-busy")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "CreateTask" }));
+
+    expect(screen.queryByText(/并发新任务/)).not.toBeInTheDocument();
+    expect(pushTaskUpsertMock).toHaveBeenCalledTimes(1);
+
+    resolveUpsert?.();
+
+    await waitFor(() => {
+      expect(screen.getByText("assignment-idle")).toBeInTheDocument();
+    });
+  });
+
+  it("skips no-op assignment writes when the assignee is already unchanged", async () => {
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "ClearAssignee" }));
+
+    expect(pushTaskUpsertMock).not.toHaveBeenCalled();
+    expect(screen.getByText("task-1:none:none")).toBeInTheDocument();
+    expect(screen.getByText("assignment-idle")).toBeInTheDocument();
   });
 });

@@ -14,6 +14,7 @@ interface TaskListHeaderProps {
   taskCount: number;
   totalTaskCount: number;
   quickFilter: QuickFilterId;
+  createDisabled: boolean;
   onCreateTask: (title: string) => Promise<boolean>;
 }
 
@@ -21,6 +22,7 @@ export function TaskListHeader({
   taskCount,
   totalTaskCount,
   quickFilter,
+  createDisabled,
   onCreateTask
 }: TaskListHeaderProps) {
   const [draftTitle, setDraftTitle] = useState("");
@@ -49,13 +51,14 @@ export function TaskListHeader({
               type="text"
               value={draftTitle}
               placeholder="输入新任务标题"
+              disabled={createDisabled}
               onChange={(event) => setDraftTitle(event.target.value)}
             />
           </label>
           <button
             type="submit"
             className="inline-composer__button"
-            disabled={!isDraftValid}
+            disabled={!isDraftValid || createDisabled}
           >
             添加任务
           </button>

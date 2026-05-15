@@ -1,0 +1,138 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
+
+import { TaskDetailPanel } from "./TaskDetailPanel";
+
+function createTask(overrides?: Partial<TaskRecord>): TaskRecord {
+  return {
+    id: "task-1",
+    workspaceId: "ws-web",
+    title: "检查分配面板",
+    priority: "B",
+    status: "todo",
+    pinned: false,
+    sortIndex: 10,
+    assigneeId: null,
+    assigneeName: null,
+    versionId: null,
+    versionName: null,
+    attachmentCount: 0,
+    hasAlert: false,
+    updatedAt: "2026-05-15T08:00:00.000Z",
+    ...overrides
+  };
+}
+
+function createTarget(overrides?: Partial<AssignmentTarget>): AssignmentTarget {
+  return {
+    id: "user-2",
+    workspaceId: "ws-web",
+    name: "Mina",
+    kind: "member",
+    source: "cloud",
+    clientType: null,
+    online: true,
+    lastSeenAt: "2026-05-15T08:10:00.000Z",
+    isCurrent: false,
+    sortOrder: 20,
+    ...overrides
+  };
+}
+
+describe("TaskDetailPanel assignment surface", () => {
+  it("renders assignment actions and directory targets when ready", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask({ assigneeName: "当前账号", assigneeId: "me" })}
+        assignmentTargets={[
+          createTarget({
+            id: "me",
+            name: "当前账号",
+            kind: "self",
+            clientType: "web-app",
+            isCurrent: true,
+            sortOrder: 0
+          }),
+          createTarget()
+        ]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+      />
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "分配给当前账号" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "取消分配" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mina" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "当前账号" })).not.toBeInTheDocument();
+  });
+
+  it("renders loading and empty directory states", async () => {
+    const { rerender } = render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="loading"
+        assignmentMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("正在加载可分配对象")).toBeInTheDocument();
+
+    rerender(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText("当前暂无可分配对象")).toBeInTheDocument();
+  });
+
+  it("renders error state copy with retry", async () => {
+    const onRetry = vi.fn();
+
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="error"
+        assignmentMessage="分配更新失败，请重试"
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={onRetry}
+      />
+    );
+
+    expect(await screen.findByText("分配目录暂不可用")).toBeInTheDocument();
+    expect(screen.getByText("分配更新失败，请重试")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});

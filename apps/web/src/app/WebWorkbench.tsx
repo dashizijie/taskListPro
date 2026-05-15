@@ -7,6 +7,10 @@ import { useWebWorkbenchController } from "../state/useWebWorkbenchController";
 
 export function WebWorkbench() {
   const controller = useWebWorkbenchController();
+  const currentUserAssignmentDisabled =
+    controller.isAssignmentMutating ||
+    controller.assignmentState !== "ready" ||
+    controller.currentAssignmentTarget === null;
 
   function focusTaskComposer() {
     const taskComposerInput = document.getElementById("new-task-title");
@@ -47,16 +51,31 @@ export function WebWorkbench() {
             taskCount={controller.taskCount}
             totalTaskCount={controller.totalTaskCount}
             quickFilter={controller.quickFilter}
+            createDisabled={controller.isAssignmentMutating}
             onCreateTask={controller.createTask}
           />
           <TaskList
             tasks={controller.tasks}
             selectedTaskId={controller.selectedTaskId}
             onSelectTask={controller.setSelectedTaskId}
+            onAssignToCurrentUser={controller.assignToCurrentUser}
+            assignmentDisabled={controller.isAssignmentMutating}
+            currentUserAssignmentDisabled={currentUserAssignmentDisabled}
           />
         </section>
 
-        <TaskDetailPanel task={controller.selectedTask} />
+        <TaskDetailPanel
+          task={controller.selectedTask}
+          assignmentTargets={controller.assignmentTargets}
+          assignmentState={controller.assignmentState}
+          assignmentMessage={controller.assignmentMessage}
+          assignmentDisabled={controller.isAssignmentMutating}
+          currentUserAssignmentDisabled={currentUserAssignmentDisabled}
+          onAssignToCurrentUser={controller.assignToCurrentUser}
+          onAssignTask={controller.assignTask}
+          onClearTaskAssignee={controller.clearTaskAssignee}
+          onRetryAssignmentDirectory={controller.refreshAssignmentDirectory}
+        />
       </div>
     </div>
   );

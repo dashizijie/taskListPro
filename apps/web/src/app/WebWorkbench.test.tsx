@@ -12,6 +12,25 @@ import { App } from "../App";
 import { WebWorkbench } from "./WebWorkbench";
 import { filterTasks } from "@tasklist/core";
 
+function getTaskList() {
+  return screen.getByRole("list", { name: "筛选后的任务" });
+}
+
+function getTaskSelectButton(taskId: string) {
+  const button = getTaskList().querySelector(`[data-task-id="${taskId}"] .task-row__select`);
+
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error(`Task select button not found for ${taskId}`);
+  }
+
+  return button;
+}
+
+function queryTaskSelectButton(taskId: string) {
+  const button = getTaskList().querySelector(`[data-task-id="${taskId}"] .task-row__select`);
+  return button instanceof HTMLButtonElement ? button : null;
+}
+
 describe("WebWorkbench", () => {
   const fetchMock = vi.fn();
 
@@ -27,31 +46,39 @@ describe("WebWorkbench", () => {
   });
 
   it("renders the browser workbench, sidebar controls, and fetched tasks", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        workspaceId: "ws-web",
-        cursor: "cursor-1",
-        tasks: [
-        {
-          id: "task-1",
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
           workspaceId: "ws-web",
-          title: "检查浏览器筛选",
-            priority: "A",
-            status: "doing",
-            pinned: true,
-            sortIndex: 10,
-            assigneeId: "user-1",
-            assigneeName: "Alex",
-            versionId: "v1",
-            versionName: "发布看板",
-            attachmentCount: 2,
-            hasAlert: false,
-            updatedAt: "2026-05-14T08:00:00.000Z"
-          }
-        ]
+          cursor: "cursor-1",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "检查浏览器筛选",
+              priority: "A",
+              status: "doing",
+              pinned: true,
+              sortIndex: 10,
+              assigneeId: "user-1",
+              assigneeName: "Alex",
+              versionId: "v1",
+              versionName: "发布看板",
+              attachmentCount: 2,
+              hasAlert: false,
+              updatedAt: "2026-05-14T08:00:00.000Z"
+            }
+          ]
+        })
       })
-    });
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
 
     render(<WebWorkbench />);
 
@@ -88,79 +115,84 @@ describe("WebWorkbench", () => {
       screen.getByRole("complementary", { name: "任务详情" })
     ).toBeInTheDocument();
 
-    expect(
-      await screen.findByRole("button", { name: /检查浏览器筛选/i })
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+    expect(getTaskSelectButton("task-1")).toBeInTheDocument();
     expect(await within(versionsRegion).findByText("发布看板")).toBeInTheDocument();
   });
 
   it("filters the task list through quick filters and version controls", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        workspaceId: "ws-web",
-        cursor: "cursor-2",
-        tasks: [
-          {
-            id: "task-1",
-            workspaceId: "ws-web",
-            title: "检查浏览器筛选",
-            priority: "A",
-            status: "doing",
-            pinned: true,
-            sortIndex: 10,
-            assigneeId: "user-1",
-            assigneeName: "Alex",
-            versionId: "v1",
-            versionName: "发布看板",
-            attachmentCount: 2,
-            hasAlert: false,
-            updatedAt: "2026-05-14T08:00:00.000Z"
-          },
-          {
-            id: "task-2",
-            workspaceId: "ws-web",
-            title: "整理运维评审",
-            priority: "B",
-            status: "todo",
-            pinned: false,
-            sortIndex: 20,
-            assigneeId: "user-2",
-            assigneeName: "Mina",
-            versionId: "v2",
-            versionName: "运维评审",
-            attachmentCount: 0,
-            hasAlert: false,
-            updatedAt: "2026-05-13T08:00:00.000Z"
-          }
-        ]
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-2",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "检查浏览器筛选",
+              priority: "A",
+              status: "doing",
+              pinned: true,
+              sortIndex: 10,
+              assigneeId: "user-1",
+              assigneeName: "Alex",
+              versionId: "v1",
+              versionName: "发布看板",
+              attachmentCount: 2,
+              hasAlert: false,
+              updatedAt: "2026-05-14T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "整理运维评审",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: "user-2",
+              assigneeName: "Mina",
+              versionId: "v2",
+              versionName: "运维评审",
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-13T08:00:00.000Z"
+            }
+          ]
+        })
       })
-    });
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
 
     render(<WebWorkbench />);
 
-    expect(
-      await screen.findByRole("button", { name: /检查浏览器筛选/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /整理运维评审/i })
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+    expect(getTaskSelectButton("task-2")).toBeInTheDocument();
 
     const quickFilters = screen.getByRole("group", { name: "快捷筛选" });
 
     fireEvent.click(within(quickFilters).getByRole("button", { name: /已置顶/ }));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /检查浏览器筛选/i })).toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: /整理运维评审/i })
-      ).not.toBeInTheDocument();
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+      expect(queryTaskSelectButton("task-2")).not.toBeInTheDocument();
     });
 
     fireEvent.click(within(quickFilters).getByRole("button", { name: /全部任务/ }));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /整理运维评审/i })).toBeInTheDocument();
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
     });
 
     const versionsRegion = screen.getByRole("region", { name: "版本" });
@@ -168,29 +200,35 @@ describe("WebWorkbench", () => {
     fireEvent.click(within(versionsRegion).getByText("运维评审"));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /整理运维评审/i })).toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: /检查浏览器筛选/i })
-      ).not.toBeInTheDocument();
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
+      expect(queryTaskSelectButton("task-1")).not.toBeInTheDocument();
     });
 
     fireEvent.click(within(versionsRegion).getByText("全部版本"));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /检查浏览器筛选/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /整理运维评审/i })).toBeInTheDocument();
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
     });
   });
 
   it("is rendered by App", () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        workspaceId: "ws-web",
-        cursor: "cursor-1",
-        tasks: []
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-1",
+          tasks: []
+        })
       })
-    });
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
 
     const { container } = render(<App />);
 
@@ -234,54 +272,64 @@ describe("WebWorkbench", () => {
   });
 
   it("selects a task and preserves the empty detail rail copy", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        workspaceId: "ws-web",
-        cursor: "cursor-3",
-        tasks: [
-          {
-            id: "task-1",
-            workspaceId: "ws-web",
-            title: "检查浏览器筛选",
-            priority: "A",
-            status: "doing",
-            pinned: true,
-            sortIndex: 10,
-            assigneeId: "user-1",
-            assigneeName: "Alex",
-            versionId: "v1",
-            versionName: "发布看板",
-            attachmentCount: 2,
-            hasAlert: false,
-            updatedAt: "2026-05-14T08:00:00.000Z"
-          },
-          {
-            id: "task-2",
-            workspaceId: "ws-web",
-            title: "整理运维评审",
-            priority: "B",
-            status: "todo",
-            pinned: false,
-            sortIndex: 20,
-            assigneeId: "user-2",
-            assigneeName: "Mina",
-            versionId: "v2",
-            versionName: "运维评审",
-            attachmentCount: 0,
-            hasAlert: false,
-            updatedAt: "2026-05-13T08:00:00.000Z"
-          }
-        ]
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-3",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "检查浏览器筛选",
+              priority: "A",
+              status: "doing",
+              pinned: true,
+              sortIndex: 10,
+              assigneeId: "user-1",
+              assigneeName: "Alex",
+              versionId: "v1",
+              versionName: "发布看板",
+              attachmentCount: 2,
+              hasAlert: false,
+              updatedAt: "2026-05-14T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "整理运维评审",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: "user-2",
+              assigneeName: "Mina",
+              versionId: "v2",
+              versionName: "运维评审",
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-13T08:00:00.000Z"
+            }
+          ]
+        })
       })
-    });
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
 
     render(<WebWorkbench />);
 
-    const firstTask = await screen.findByRole("button", {
-      name: /检查浏览器筛选/i
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
     });
-    const secondTask = screen.getByRole("button", { name: /整理运维评审/i });
+
+    const firstTask = getTaskSelectButton("task-1");
+    const secondTask = getTaskSelectButton("task-2");
 
     await waitFor(() => {
       expect(firstTask).toHaveAttribute("aria-current", "true");
@@ -307,54 +355,64 @@ describe("WebWorkbench", () => {
   });
 
   it("preserves selection when filters hide the selected task", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        workspaceId: "ws-web",
-        cursor: "cursor-4",
-        tasks: [
-          {
-            id: "task-1",
-            workspaceId: "ws-web",
-            title: "检查浏览器筛选",
-            priority: "A",
-            status: "doing",
-            pinned: true,
-            sortIndex: 10,
-            assigneeId: "user-1",
-            assigneeName: "Alex",
-            versionId: "v1",
-            versionName: "发布看板",
-            attachmentCount: 2,
-            hasAlert: false,
-            updatedAt: "2026-05-14T08:00:00.000Z"
-          },
-          {
-            id: "task-2",
-            workspaceId: "ws-web",
-            title: "整理运维评审",
-            priority: "B",
-            status: "todo",
-            pinned: false,
-            sortIndex: 20,
-            assigneeId: "user-2",
-            assigneeName: "Mina",
-            versionId: "v2",
-            versionName: "运维评审",
-            attachmentCount: 0,
-            hasAlert: false,
-            updatedAt: "2026-05-13T08:00:00.000Z"
-          }
-        ]
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-4",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "检查浏览器筛选",
+              priority: "A",
+              status: "doing",
+              pinned: true,
+              sortIndex: 10,
+              assigneeId: "user-1",
+              assigneeName: "Alex",
+              versionId: "v1",
+              versionName: "发布看板",
+              attachmentCount: 2,
+              hasAlert: false,
+              updatedAt: "2026-05-14T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "整理运维评审",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: "user-2",
+              assigneeName: "Mina",
+              versionId: "v2",
+              versionName: "运维评审",
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-13T08:00:00.000Z"
+            }
+          ]
+        })
       })
-    });
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
 
     render(<WebWorkbench />);
 
-    await screen.findByRole("button", { name: /检查浏览器筛选/i });
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
 
-    const firstTask = screen.getByRole("button", { name: /检查浏览器筛选/i });
-    const secondTask = screen.getByRole("button", { name: /整理运维评审/i });
+    const firstTask = getTaskSelectButton("task-1");
+    const secondTask = getTaskSelectButton("task-2");
 
     fireEvent.click(secondTask);
 
@@ -369,9 +427,7 @@ describe("WebWorkbench", () => {
     const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
 
     await waitFor(() => {
-      expect(
-        screen.queryByRole("button", { name: /整理运维评审/i })
-      ).not.toBeInTheDocument();
+      expect(queryTaskSelectButton("task-2")).not.toBeInTheDocument();
       expect(firstTask).not.toHaveAttribute("aria-current");
     });
 

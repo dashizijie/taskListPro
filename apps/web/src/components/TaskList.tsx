@@ -6,9 +6,19 @@ interface TaskListProps {
   tasks: TaskRecord[];
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
+  onAssignToCurrentUser: (taskId: string) => void;
+  assignmentDisabled: boolean;
+  currentUserAssignmentDisabled: boolean;
 }
 
-export function TaskList({ tasks, selectedTaskId, onSelectTask }: TaskListProps) {
+export function TaskList({
+  tasks,
+  selectedTaskId,
+  onSelectTask,
+  onAssignToCurrentUser,
+  assignmentDisabled,
+  currentUserAssignmentDisabled
+}: TaskListProps) {
   if (tasks.length === 0) {
     return (
       <div className="task-list__empty">
@@ -23,11 +33,14 @@ export function TaskList({ tasks, selectedTaskId, onSelectTask }: TaskListProps)
   return (
     <div className="task-list__rows" role="list" aria-label="筛选后的任务">
       {tasks.map((task) => (
-        <div key={task.id} role="listitem">
+        <div key={task.id} role="listitem" data-task-id={task.id}>
           <TaskRow
             task={task}
             isSelected={task.id === selectedTaskId}
             onSelect={() => onSelectTask(task.id)}
+            onAssignToCurrentUser={onAssignToCurrentUser}
+            assignmentDisabled={assignmentDisabled}
+            currentUserAssignmentDisabled={currentUserAssignmentDisabled}
           />
         </div>
       ))}

@@ -12,14 +12,52 @@ import { WebWorkbench } from "./WebWorkbench";
 
 function createDeferredResponse<T>() {
   let resolvePromise: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((resolve) => {
+  let rejectPromise: (reason?: unknown) => void = () => undefined;
+  const controlledPromise = new Promise<T>((resolve, reject) => {
     resolvePromise = resolve;
+    rejectPromise = reject;
   });
 
   return {
-    promise,
-    resolve: resolvePromise
+    promise: controlledPromise,
+    resolve: resolvePromise,
+    reject: rejectPromise
   };
+}
+
+function getTaskList() {
+  return screen.getByRole("list", { name: "筛选后的任务" });
+}
+
+function getTaskRow(taskId: string) {
+  const row = getTaskList().querySelector(`[data-task-id="${taskId}"]`);
+
+  if (!(row instanceof HTMLElement)) {
+    throw new Error(`Task row not found for ${taskId}`);
+  }
+
+  return row;
+}
+
+function getTaskSelectButton(taskId: string) {
+  const button = getTaskRow(taskId).querySelector(".task-row__select");
+
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error(`Task select button not found for ${taskId}`);
+  }
+
+  return button;
+}
+
+function queryTaskSelectButton(taskId: string) {
+  const row = getTaskList().querySelector(`[data-task-id="${taskId}"]`);
+
+  if (!(row instanceof HTMLElement)) {
+    return null;
+  }
+
+  const button = row.querySelector(".task-row__select");
+  return button instanceof HTMLButtonElement ? button : null;
 }
 
 describe("WebWorkbench interactions", () => {
@@ -37,58 +75,68 @@ describe("WebWorkbench interactions", () => {
   });
 
   it("updates the detail panel when a task is selected", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        workspaceId: "ws-web",
-        cursor: "cursor-4",
-        tasks: [
-          {
-            id: "task-1",
-            workspaceId: "ws-web",
-            title: "检查浏览器筛选",
-            priority: "A",
-            status: "doing",
-            pinned: true,
-            sortIndex: 10,
-            assigneeId: "user-1",
-            assigneeName: "Me",
-            versionId: "v1",
-            versionName: "发布看板",
-            attachmentCount: 2,
-            hasAlert: false,
-            updatedAt: "2026-05-14T08:00:00.000Z"
-          },
-          {
-            id: "task-2",
-            workspaceId: "ws-web",
-            title: "整理运维评审",
-            priority: "B",
-            status: "todo",
-            pinned: false,
-            sortIndex: 20,
-            assigneeId: "user-2",
-            assigneeName: "Mina",
-            versionId: "v2",
-            versionName: "运维评审",
-            attachmentCount: 0,
-            hasAlert: true,
-            updatedAt: "2026-05-13T08:00:00.000Z"
-          }
-        ]
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-4",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "检查浏览器筛选",
+              priority: "A",
+              status: "doing",
+              pinned: true,
+              sortIndex: 10,
+              assigneeId: "user-1",
+              assigneeName: "Me",
+              versionId: "v1",
+              versionName: "发布看板",
+              attachmentCount: 2,
+              hasAlert: false,
+              updatedAt: "2026-05-14T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "整理运维评审",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: "user-2",
+              assigneeName: "Mina",
+              versionId: "v2",
+              versionName: "运维评审",
+              attachmentCount: 0,
+              hasAlert: true,
+              updatedAt: "2026-05-13T08:00:00.000Z"
+            }
+          ]
+        })
       })
-    });
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
 
     render(<WebWorkbench />);
 
     const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
-    await screen.findByRole("button", { name: /检查浏览器筛选/i });
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
 
     expect(within(detailPanel).getByRole("heading", { name: "检查浏览器筛选" })).toBeInTheDocument();
     expect(within(detailPanel).getByText("当前账号")).toBeInTheDocument();
     expect(within(detailPanel).getByText("2 个已关联文件")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /整理运维评审/i }));
+    fireEvent.click(getTaskSelectButton("task-2"));
 
     await waitFor(() => {
       expect(
@@ -98,6 +146,420 @@ describe("WebWorkbench interactions", () => {
 
     expect(within(detailPanel).getByText("Mina")).toBeInTheDocument();
     expect(within(detailPanel).getByText("尚未同步任何附件")).toBeInTheDocument();
+  });
+
+  it("keeps current-account assignment actions disabled until the assignment directory is ready", async () => {
+    const deferredTargets = createDeferredResponse<{
+      ok: boolean;
+      json: () => Promise<{
+        workspaceId: string;
+        targets: Array<{
+          id: string;
+          workspaceId: string;
+          name: string;
+          kind: string;
+          source: string;
+          clientType: string | null;
+          online: boolean;
+          lastSeenAt: string | null;
+          isCurrent: boolean;
+          sortOrder: number;
+        }>;
+      }>;
+    }>();
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-early",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "等待目录任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockImplementationOnce(() => deferredTargets.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+
+    expect(
+      within(getTaskRow("task-1")).getByRole("button", {
+        name: /分配给当前账号/
+      })
+    ).toBeDisabled();
+    expect(
+      within(screen.getByRole("complementary", { name: "任务详情" })).getByRole("button", {
+        name: "分配给当前账号"
+      })
+    ).toBeDisabled();
+
+    deferredTargets.resolve({
+      ok: true,
+      json: async () => ({
+        workspaceId: "ws-web",
+        targets: [
+          {
+            id: "user-1",
+            workspaceId: "ws-web",
+            name: "当前账号",
+            kind: "self",
+            source: "cloud",
+            clientType: "web-app",
+            online: true,
+            lastSeenAt: null,
+            isCurrent: true,
+            sortOrder: 0
+          }
+        ]
+      })
+    });
+
+    await waitFor(() => {
+      expect(
+        within(getTaskRow("task-1")).getByRole("button", {
+          name: /分配给当前账号/
+        })
+      ).not.toBeDisabled();
+      expect(
+        within(screen.getByRole("complementary", { name: "任务详情" })).getByRole("button", {
+          name: "分配给当前账号"
+        })
+      ).not.toBeDisabled();
+    });
+  });
+
+  it("supports assignment shortcuts, keeps list and detail in sync, and reselects a visible task under the unassigned filter", async () => {
+    const deferredSelfUpsert = createDeferredResponse<{ ok: boolean; json: () => Promise<unknown> }>();
+    const deferredMinaUpsert = createDeferredResponse<{ ok: boolean; json: () => Promise<unknown> }>();
+    const deferredUnassignedUpsert = createDeferredResponse<{ ok: boolean; json: () => Promise<unknown> }>();
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-7",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "未分配任务一",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "未分配任务二",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T07:00:00.000Z"
+            },
+            {
+              id: "task-3",
+              workspaceId: "ws-web",
+              title: "未分配任务三",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 30,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T06:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: [
+            {
+              id: "user-2",
+              workspaceId: "ws-web",
+              name: "Mina",
+              kind: "member",
+              source: "cloud",
+              clientType: null,
+              online: true,
+              lastSeenAt: "2026-05-15T08:10:00.000Z",
+              isCurrent: false,
+              sortOrder: 20
+            },
+            {
+              id: "user-1",
+              workspaceId: "ws-web",
+              name: "当前账号",
+              kind: "self",
+              source: "cloud",
+              clientType: "web-app",
+              online: true,
+              lastSeenAt: null,
+              isCurrent: true,
+              sortOrder: 0
+            }
+          ]
+        })
+      })
+      .mockImplementationOnce(() => deferredSelfUpsert.promise)
+      .mockImplementationOnce(() => deferredMinaUpsert.promise)
+      .mockImplementationOnce(() => deferredUnassignedUpsert.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+    const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
+    const secondTaskSelectButton = getTaskSelectButton("task-2");
+    const secondTaskRow = getTaskRow("task-2");
+
+    // 1) Middle column shortcut assigns immediately and does not change the open detail panel.
+    expect(secondTaskRow).not.toBeNull();
+    expect(within(detailPanel).getByRole("heading", { name: "未分配任务一" })).toBeInTheDocument();
+
+    fireEvent.click(
+      within(secondTaskRow as HTMLElement).getByRole("button", {
+        name: /分配给当前账号/
+      })
+    );
+
+    await waitFor(() => {
+      expect(secondTaskSelectButton).toHaveTextContent("当前账号");
+    });
+    expect(screen.getByRole("textbox", { name: "新任务标题" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "添加任务" })).toBeDisabled();
+    expect(getTaskSelectButton("task-1")).toBeDisabled();
+    expect(getTaskSelectButton("task-2")).toBeDisabled();
+    expect(getTaskSelectButton("task-3")).toBeDisabled();
+    expect(
+      within(secondTaskRow as HTMLElement).getByRole("button", {
+        name: /分配给当前账号/
+      })
+    ).toBeDisabled();
+    expect(within(detailPanel).getByRole("heading", { name: "未分配任务一" })).toBeInTheDocument();
+    expect(
+      within(detailPanel).getByText("未分配", { selector: ".detail-panel__section-value" })
+    ).toBeInTheDocument();
+
+    deferredSelfUpsert.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-2"],
+        cursor: "cursor-8"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+
+    // 2) Assign via right panel directory and keep list + detail in sync immediately.
+    fireEvent.click(secondTaskSelectButton);
+    await waitFor(() => {
+      expect(within(detailPanel).getByRole("heading", { name: "未分配任务二" })).toBeInTheDocument();
+    });
+    expect(
+      within(detailPanel).getByText("当前账号", { selector: ".detail-panel__section-value" })
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(detailPanel).getByRole("button", { name: "Mina" }));
+    await waitFor(() => {
+      expect(within(detailPanel).getByText("Mina", { selector: ".detail-panel__section-value" })).toBeInTheDocument();
+      expect(secondTaskSelectButton).toHaveTextContent("Mina");
+    });
+    expect(within(detailPanel).getByRole("button", { name: "分配给当前账号" })).toBeDisabled();
+    expect(within(detailPanel).getByRole("button", { name: "取消分配" })).toBeDisabled();
+    expect(within(detailPanel).getByRole("button", { name: "Mina" })).toBeDisabled();
+
+    deferredMinaUpsert.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-2"],
+        cursor: "cursor-9"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+    expect(within(detailPanel).getByRole("heading", { name: "未分配任务二" })).toBeInTheDocument();
+    expect(
+      within(detailPanel).getByText("Mina", { selector: ".detail-panel__section-value" })
+    ).toBeInTheDocument();
+    expect(secondTaskSelectButton).toHaveTextContent("Mina");
+
+    // 3) Under "未分配" filter, assigning the selected task should reselect another visible task.
+    const quickFilters = screen.getByRole("group", { name: "快捷筛选" });
+    fireEvent.click(within(quickFilters).getByRole("button", { name: /未分配/ }));
+
+    // Assign task-1 away; task-3 should remain visible and get reselected.
+    fireEvent.click(getTaskSelectButton("task-1"));
+    await waitFor(() => {
+      expect(within(detailPanel).getByRole("heading", { name: "未分配任务一" })).toBeInTheDocument();
+    });
+    fireEvent.click(within(detailPanel).getByRole("button", { name: "分配给当前账号" }));
+
+    await waitFor(() => {
+      expect(queryTaskSelectButton("task-1")).not.toBeInTheDocument();
+    });
+    expect(within(detailPanel).getByRole("heading", { name: "未分配任务三" })).toBeInTheDocument();
+
+    deferredUnassignedUpsert.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-1"],
+        cursor: "cursor-10"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+    expect(within(detailPanel).getByRole("heading", { name: "未分配任务三" })).toBeInTheDocument();
+  });
+
+  it("keeps the current detail selection stable when an assignment fails in the background", async () => {
+    const deferredFailedUpsert = createDeferredResponse<{ ok: boolean; json: () => Promise<unknown> }>();
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-11",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "当前选中任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "后台失败任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T07:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: [
+            {
+              id: "user-1",
+              workspaceId: "ws-web",
+              name: "当前账号",
+              kind: "self",
+              source: "cloud",
+              clientType: "web-app",
+              online: true,
+              lastSeenAt: null,
+              isCurrent: true,
+              sortOrder: 0
+            }
+          ]
+        })
+      })
+      .mockImplementationOnce(() => deferredFailedUpsert.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+
+    const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
+    const secondTaskRow = getTaskRow("task-2");
+
+    fireEvent.click(
+      within(secondTaskRow).getByRole("button", {
+        name: /分配给当前账号/
+      })
+    );
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeDisabled();
+      expect(getTaskSelectButton("task-2")).toBeDisabled();
+    });
+
+    fireEvent.click(getTaskSelectButton("task-2"));
+    expect(within(detailPanel).getByRole("heading", { name: "当前选中任务" })).toBeInTheDocument();
+
+    deferredFailedUpsert.reject(new Error("boom"));
+
+    await waitFor(() => {
+      expect(screen.getByText("任务同步失败")).toBeInTheDocument();
+      expect(getTaskSelectButton("task-2")).toHaveTextContent("未分配");
+    });
+
+    expect(within(detailPanel).getByRole("heading", { name: "当前选中任务" })).toBeInTheDocument();
+    expect(screen.queryByText("分配更新失败，请重试")).not.toBeInTheDocument();
   });
 
   it("creates a new task from the list header and shows sync feedback", async () => {
@@ -146,7 +608,9 @@ describe("WebWorkbench interactions", () => {
 
     render(<WebWorkbench />);
 
-    await screen.findByRole("button", { name: /检查浏览器筛选/i });
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
 
     fireEvent.change(screen.getByRole("textbox", { name: "新任务标题" }), {
       target: { value: "整理同步反馈" }
@@ -154,9 +618,10 @@ describe("WebWorkbench interactions", () => {
     fireEvent.click(screen.getByRole("button", { name: "添加任务" }));
 
     await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /整理同步反馈/i })
-      ).toBeInTheDocument();
+      const selectedTaskButton = getTaskList().querySelector(".task-row--selected .task-row__select");
+
+      expect(selectedTaskButton).toBeInstanceOf(HTMLButtonElement);
+      expect(selectedTaskButton).toHaveTextContent("整理同步反馈");
     });
 
     expect(
