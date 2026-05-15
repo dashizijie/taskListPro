@@ -68,7 +68,7 @@ function buildDraftTask(
     pinned: false,
     sortIndex,
     assigneeId: currentAssigneeId,
-    assigneeName: "我",
+    assigneeName: "当前账号",
     versionId,
     versionName,
     attachmentCount: 0,

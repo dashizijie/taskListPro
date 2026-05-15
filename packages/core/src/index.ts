@@ -32,6 +32,21 @@ export interface TaskFilter {
   currentAssigneeId: string | null;
 }
 
+export const CURRENT_ACCOUNT_DISPLAY_NAME = "当前账号";
+
+export function formatAssigneeName(value: string | null): string {
+  if (!value) {
+    return "未分配";
+  }
+
+  // Historical/compat display values that should not stand out as "self".
+  if (value === "Me" || value === "You" || value === "我") {
+    return CURRENT_ACCOUNT_DISPLAY_NAME;
+  }
+
+  return value;
+}
+
 export function filterTasks(tasks: TaskRecord[], filter: TaskFilter): TaskRecord[] {
   const normalizedSearch = filter.search.trim().toLocaleLowerCase();
 

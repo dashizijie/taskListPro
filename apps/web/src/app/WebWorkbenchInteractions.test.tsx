@@ -52,7 +52,7 @@ describe("WebWorkbench interactions", () => {
             pinned: true,
             sortIndex: 10,
             assigneeId: "user-1",
-            assigneeName: "Alex",
+            assigneeName: "Me",
             versionId: "v1",
             versionName: "发布看板",
             attachmentCount: 2,
@@ -85,7 +85,7 @@ describe("WebWorkbench interactions", () => {
     await screen.findByRole("button", { name: /检查浏览器筛选/i });
 
     expect(within(detailPanel).getByRole("heading", { name: "检查浏览器筛选" })).toBeInTheDocument();
-    expect(within(detailPanel).getByText("Alex")).toBeInTheDocument();
+    expect(within(detailPanel).getByText("当前账号")).toBeInTheDocument();
     expect(within(detailPanel).getByText("2 个已关联文件")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /整理运维评审/i }));

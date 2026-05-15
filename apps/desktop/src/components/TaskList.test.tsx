@@ -13,7 +13,7 @@ const tasks = [
     pinned: true,
     sortIndex: 10,
     assigneeId: "me",
-    assigneeName: "我",
+    assigneeName: "当前账号",
     versionId: "v1-0",
     versionName: "v1.0",
     attachmentCount: 2,
@@ -52,7 +52,7 @@ describe("TaskList", () => {
 
     expect(screen.getByRole("button", { name: "置顶任务" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "指派给我" })
+      screen.getByRole("button", { name: "分配任务" })
     ).toBeInTheDocument();
   });
 

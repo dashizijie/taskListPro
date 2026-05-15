@@ -1,4 +1,5 @@
 import type { TaskRecord } from "@tasklist/core";
+import { formatAssigneeName } from "@tasklist/core";
 
 import { TaskAttachmentSection } from "./TaskAttachmentSection";
 
@@ -21,18 +22,6 @@ const statusLabels = {
   done: "已完成",
   accepted: "已验收"
 } as const;
-
-function formatAssigneeName(value: string | null) {
-  if (!value) {
-    return "未分配";
-  }
-
-  if (value === "Me" || value === "You") {
-    return "我";
-  }
-
-  return value;
-}
 
 export function TaskDetailPanel({ task }: TaskDetailPanelProps) {
   if (!task) {

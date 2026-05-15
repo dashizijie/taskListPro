@@ -18,7 +18,7 @@ const task: TaskRecord = {
   pinned: false,
   sortIndex: 10,
   assigneeId: "me",
-  assigneeName: "我",
+  assigneeName: "当前账号",
   versionId: "v1",
   versionName: "v1.0",
   attachmentCount: 0,

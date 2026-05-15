@@ -26,7 +26,7 @@ export const mockWorkbenchState: WorkbenchState = {
       pinned: true,
       sortIndex: 10,
       assigneeId: "me",
-      assigneeName: "我",
+      assigneeName: "当前账号",
       versionId: "v1-0",
       versionName: "v1.0",
       attachmentCount: 2,

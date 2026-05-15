@@ -10,10 +10,10 @@ export function TaskActionStrip({ onOpenDrawer }: TaskActionStripProps) {
       </button>
       <button
         type="button"
-        aria-label="指派给我"
+        aria-label="分配任务"
         className="task-action-strip__button"
       >
-        给我
+        分配
       </button>
       <button
         type="button"

@@ -1,21 +1,10 @@
 import type { TaskRecord } from "../domain/types";
+import { formatAssigneeName } from "@tasklist/core";
 
 interface TaskDetailDrawerProps {
   isOpen: boolean;
   task: TaskRecord | null;
   onClose: () => void;
-}
-
-function formatAssigneeName(value: string | null) {
-  if (!value) {
-    return "未分配";
-  }
-
-  if (value === "Me" || value === "You") {
-    return "我";
-  }
-
-  return value;
 }
 
 export function TaskDetailDrawer({

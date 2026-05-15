@@ -17,7 +17,7 @@ describe("TaskDetailDrawer", () => {
           pinned: true,
           sortIndex: 10,
           assigneeId: "me",
-          assigneeName: "我",
+          assigneeName: "当前账号",
           versionId: "v1-0",
           versionName: "v1.0",
           attachmentCount: 2,
@@ -35,5 +35,32 @@ describe("TaskDetailDrawer", () => {
     expect(screen.getByText("分配")).toBeInTheDocument();
     expect(screen.getByText("版本")).toBeInTheDocument();
     expect(screen.getByText("同步状态")).toBeInTheDocument();
+  });
+
+  it("renders historical self-assignee display names as the neutral current account label", () => {
+    render(
+      <TaskDetailDrawer
+        isOpen
+        task={{
+          id: "task-2",
+          workspaceId: "ws-desktop",
+          title: "兼容渲染自我分配",
+          priority: "C",
+          status: "todo",
+          pinned: false,
+          sortIndex: 0,
+          assigneeId: "me",
+          assigneeName: "我",
+          versionId: null,
+          versionName: null,
+          attachmentCount: 0,
+          hasAlert: false,
+          updatedAt: "2026-05-14T10:00:00.000Z"
+        }}
+        onClose={() => {}}
+      />
+    );
+
+    expect(screen.getByText("当前账号")).toBeInTheDocument();
   });
 });

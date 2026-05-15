@@ -1,6 +1,7 @@
 import type { TaskRecord } from "../domain/types";
 
 import { TaskActionStrip } from "./TaskActionStrip";
+import { formatAssigneeName } from "@tasklist/core";
 
 interface TaskRowProps {
   isSelected: boolean;
@@ -16,18 +17,6 @@ const statusLabels = {
   done: "已完成",
   accepted: "已验收"
 } as const;
-
-function formatAssigneeName(value: string | null) {
-  if (!value) {
-    return "未分配";
-  }
-
-  if (value === "Me" || value === "You") {
-    return "我";
-  }
-
-  return value;
-}
 
 export function TaskRow({
   isSelected,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { TaskRecord } from "@tasklist/core";
 
@@ -18,6 +18,79 @@ export function useWorkbenchController(deps: {
   const [tasks, setTasks] = useState<PersistedTaskRecord[]>([]);
   const [syncState, setSyncState] = useState<PersistedSyncState | null>(null);
   const [isSyncing, setIsSyncing] = useState(true);
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const tasksRef = useRef(tasks);
+  const syncStateRef = useRef(syncState);
+  const isMountedRef = useRef(true);
+  const syncInFlightRef = useRef<Promise<void> | null>(null);
+  const queuedSyncRef = useRef(false);
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+  }, [tasks]);
+
+  useEffect(() => {
+    syncStateRef.current = syncState;
+  }, [syncState]);
+
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const runSync = useCallback(async () => {
+    if (syncInFlightRef.current) {
+      queuedSyncRef.current = true;
+      return syncInFlightRef.current;
+    }
+
+    const syncPromise = (async () => {
+      do {
+        queuedSyncRef.current = false;
+
+        if (isMountedRef.current) {
+          setIsSyncing(true);
+        }
+
+        try {
+          const synced = await deps.syncWorkspace(deps.workspaceId);
+
+          if (isMountedRef.current) {
+            setTasks(synced.tasks);
+            setSyncState(synced.syncState);
+          }
+        } catch (error) {
+          const failedSyncState: PersistedSyncState = {
+            workspaceId: deps.workspaceId,
+            lastCursor: syncStateRef.current?.lastCursor ?? null,
+            lastSyncAt: syncStateRef.current?.lastSyncAt ?? null,
+            lastSyncError: error instanceof Error ? error.message : "unknown sync error",
+            lastSuccessfulChannel:
+              syncStateRef.current?.lastSuccessfulChannel ?? null
+          };
+
+          await deps.database.writeSyncState(failedSyncState);
+
+          if (isMountedRef.current) {
+            setSyncState(failedSyncState);
+          }
+        }
+      } while (queuedSyncRef.current);
+
+      if (isMountedRef.current) {
+        setIsSyncing(false);
+      }
+    })();
+
+    syncInFlightRef.current = syncPromise;
+
+    try {
+      await syncPromise;
+    } finally {
+      syncInFlightRef.current = null;
+    }
+  }, [deps.database, deps.syncWorkspace, deps.workspaceId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,15 +107,10 @@ export function useWorkbenchController(deps: {
       }
 
       try {
-        const synced = await deps.syncWorkspace(deps.workspaceId);
-
-        if (!cancelled) {
-          setTasks(synced.tasks);
-          setSyncState(synced.syncState);
-        }
+        await runSync();
       } finally {
         if (!cancelled) {
-          setIsSyncing(false);
+          setIsBootstrapping(false);
         }
       }
     }
@@ -54,7 +122,7 @@ export function useWorkbenchController(deps: {
     };
   }, [
     deps.database,
-    deps.syncWorkspace,
+    runSync,
     deps.workspaceId,
     deps.workspaceName
   ]);
@@ -74,7 +142,7 @@ export function useWorkbenchController(deps: {
           pinned: false,
           sortIndex: 0,
           assigneeId: "me",
-          assigneeName: "我",
+          assigneeName: "当前账号",
           versionId: null,
           versionName: null,
           attachmentCount: 0,
@@ -93,9 +161,10 @@ export function useWorkbenchController(deps: {
           dirty: true,
           lastSyncedAt: null
         });
+        await runSync();
       },
       async updateTaskTitle(taskId: string, title: string) {
-        const currentTask = tasks.find((task) => task.id === taskId);
+        const currentTask = tasksRef.current.find((task) => task.id === taskId);
 
         if (!currentTask) {
           return;
@@ -116,9 +185,10 @@ export function useWorkbenchController(deps: {
           dirty: true,
           lastSyncedAt: updatedTask.lastSyncedAt
         });
+        await runSync();
       }
     }),
-    [deps, tasks]
+    [deps, runSync]
   );
 
   return {
@@ -126,7 +196,8 @@ export function useWorkbenchController(deps: {
       workspaceName: deps.workspaceName,
       tasks,
       syncState,
-      isSyncing
+      isSyncing,
+      isBootstrapping
     }),
     actions
   };
@@ -137,21 +208,28 @@ function deriveWorkbenchState(input: {
   tasks: PersistedTaskRecord[];
   syncState: PersistedSyncState | null;
   isSyncing: boolean;
+  isBootstrapping: boolean;
 }): WorkbenchState {
   const pendingMutations = input.tasks.filter((task) => task.dirty).length;
   const hasError = Boolean(input.syncState?.lastSyncError);
+
+  const syncLabel = input.isBootstrapping && input.isSyncing
+    ? "连接中"
+    : input.isSyncing
+      ? "同步中"
+      : hasError && pendingMutations > 0
+        ? "离线待同步"
+        : hasError
+          ? "同步失败"
+          : input.syncState?.lastSuccessfulChannel === "LAN"
+            ? "局域网在线"
+            : "已同步";
 
   return {
     workspaceName: input.workspaceName,
     channel: input.syncState?.lastSuccessfulChannel ?? "LOCAL",
     health: hasError ? "warning" : "healthy",
-    syncLabel: input.isSyncing
-      ? "连接中"
-      : hasError && pendingMutations > 0
-        ? "离线待同步"
-        : hasError
-          ? "同步失败"
-          : "已同步",
+    syncLabel,
     syncDetails: {
       pendingMutations,
       lastSyncAt: input.syncState?.lastSyncAt ?? null,

@@ -70,7 +70,7 @@ describe("cloudSyncClient", () => {
               pinned: false,
               sortIndex: 10,
               assigneeId: "me",
-              assigneeName: "我",
+              assigneeName: "当前账号",
               versionId: null,
               versionName: null,
               attachmentCount: 0,

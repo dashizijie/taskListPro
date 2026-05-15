@@ -32,7 +32,7 @@ describe("workbenchReducer", () => {
           pinned: false,
           sortIndex: 0,
           assigneeId: "me",
-          assigneeName: "我",
+          assigneeName: "当前账号",
           versionId: null,
           versionName: null,
           attachmentCount: 0,
