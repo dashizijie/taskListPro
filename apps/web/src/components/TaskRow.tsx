@@ -1,13 +1,15 @@
 import type { TaskRecord } from "@tasklist/core";
 import { formatAssigneeName } from "@tasklist/core";
-import { useState } from "react";
 
 type TaskRowUpdate = Partial<Pick<TaskRecord, "pinned">>;
 
 interface TaskRowProps {
   task: TaskRecord;
   isSelected: boolean;
+  isContextMenuOpen: boolean;
   onSelect: () => void;
+  onOpenContextMenu: () => void;
+  onCloseContextMenu: () => void;
   onAssignToCurrentUser: (taskId: string) => void;
   onUpdateTaskDetails: (taskId: string, details: TaskRowUpdate) => void;
   onMoveTaskToTop: (taskId: string) => void;
@@ -26,7 +28,10 @@ const statusLabels = {
 export function TaskRow({
   task,
   isSelected,
+  isContextMenuOpen,
   onSelect,
+  onOpenContextMenu,
+  onCloseContextMenu,
   onAssignToCurrentUser,
   onUpdateTaskDetails,
   onMoveTaskToTop,
@@ -34,11 +39,10 @@ export function TaskRow({
   assignmentDisabled,
   currentUserAssignmentDisabled
 }: TaskRowProps) {
-  const [isContextMenuOpen, setIsContextMenuOpen] = useState(false);
   const isTaskActionDisabled = assignmentDisabled;
 
   function runContextAction(action: () => void) {
-    setIsContextMenuOpen(false);
+    onCloseContextMenu();
     action();
   }
 
@@ -50,7 +54,7 @@ export function TaskRow({
       onContextMenu={(event) => {
         event.preventDefault();
         onSelect();
-        setIsContextMenuOpen(true);
+        onOpenContextMenu();
       }}
     >
       <button

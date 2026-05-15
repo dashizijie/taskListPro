@@ -1187,6 +1187,126 @@ describe("WebWorkbench interactions", () => {
     confirmSpy.mockRestore();
   });
 
+  it("closes the task context menu with Escape and outside clicks", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-context-close",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "右键关闭任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toBeInTheDocument();
+    });
+
+    fireEvent.contextMenu(getTaskRow("task-1"));
+    expect(screen.getByRole("menu", { name: "右键关闭任务 操作菜单" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu", { name: "右键关闭任务 操作菜单" })).not.toBeInTheDocument();
+
+    fireEvent.contextMenu(getTaskRow("task-1"));
+    expect(screen.getByRole("menu", { name: "右键关闭任务 操作菜单" })).toBeInTheDocument();
+
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("menu", { name: "右键关闭任务 操作菜单" })).not.toBeInTheDocument();
+  });
+
+  it("keeps only one task context menu open when switching rows", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-context-switch",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "第一条右键任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "第二条右键任务",
+              priority: "A",
+              status: "doing",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T07:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
+    });
+
+    fireEvent.contextMenu(getTaskRow("task-1"));
+    expect(screen.getByRole("menu", { name: "第一条右键任务 操作菜单" })).toBeInTheDocument();
+
+    fireEvent.contextMenu(getTaskRow("task-2"));
+
+    expect(screen.queryByRole("menu", { name: "第一条右键任务 操作菜单" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menu", { name: "第二条右键任务 操作菜单" })).toBeInTheDocument();
+  });
+
   it("focuses the task composer with the N shortcut outside editable fields", async () => {
     fetchMock
       .mockResolvedValueOnce({
