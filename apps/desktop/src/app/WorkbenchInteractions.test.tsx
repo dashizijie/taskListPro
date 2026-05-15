@@ -8,11 +8,11 @@ describe("Workbench interactions", () => {
     render(<AppShell />);
 
     fireEvent.mouseEnter(
-      screen.getByRole("button", { name: "Workspace context" })
+      screen.getByRole("button", { name: "工作区上下文" })
     );
 
-    expect(screen.getByText("Pending mutations")).toBeInTheDocument();
-    expect(screen.getByText("Last sync")).toBeInTheDocument();
+    expect(screen.getByText("待同步变更")).toBeInTheDocument();
+    expect(screen.getByText("上次同步")).toBeInTheDocument();
   });
 
   it("focuses quick entry when the user presses N outside edit mode", () => {
@@ -20,6 +20,6 @@ describe("Workbench interactions", () => {
 
     fireEvent.keyDown(window, { key: "n" });
 
-    expect(screen.getByLabelText("Quick entry")).toHaveFocus();
+    expect(screen.getByLabelText("快速录入")).toHaveFocus();
   });
 });

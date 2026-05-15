@@ -11,29 +11,29 @@ export function TaskAttachmentSection({
       aria-labelledby="task-attachment-section-heading"
     >
       <div className="detail-panel__section-heading">
-        <p className="panel__kicker">Attachments</p>
+        <p className="panel__kicker">附件</p>
         <h3
           id="task-attachment-section-heading"
           className="detail-panel__subheading"
         >
-          Linked files
+          已关联文件
         </h3>
       </div>
 
       {attachmentCount > 0 ? (
         <div className="attachment-section__card">
           <p className="attachment-section__count">
-            {attachmentCount} linked files
+            {attachmentCount} 个已关联文件
           </p>
           <p className="attachment-section__copy">
-            Browser attachments are ready for review in the synced task packet.
+            这些附件会随同步任务包一起提供预览。
           </p>
         </div>
       ) : (
         <div className="attachment-section__empty">
-          <p className="attachment-section__count">No attachments synced yet</p>
+          <p className="attachment-section__count">尚未同步任何附件</p>
           <p className="attachment-section__copy">
-            Add links or files later after the browser task is created.
+            可在任务创建后补充链接或文件。
           </p>
         </div>
       )}

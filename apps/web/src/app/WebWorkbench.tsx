@@ -28,7 +28,7 @@ export function WebWorkbench() {
         onRequestTaskComposer={focusTaskComposer}
       />
 
-      <div className="workbench" aria-label="Task workspace">
+      <div className="workbench" aria-label="任务工作区">
         <WorkbenchSidebar
           onlyMine={controller.onlyMine}
           search={controller.search}
@@ -42,7 +42,7 @@ export function WebWorkbench() {
           onVersionChange={controller.setVersionId}
         />
 
-        <section className="workbench__main" aria-label="Task list">
+        <section className="workbench__main" aria-label="任务列表">
           <TaskListHeader
             taskCount={controller.taskCount}
             totalTaskCount={controller.totalTaskCount}

@@ -15,7 +15,7 @@ export function SidebarVersionList({
     <section className="sidebar-section" aria-labelledby="version-list-heading">
       <div className="sidebar-section__heading-row">
         <h2 id="version-list-heading" className="sidebar-section__heading">
-          Versions
+          版本
         </h2>
       </div>
 

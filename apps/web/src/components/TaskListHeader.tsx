@@ -4,10 +4,10 @@ import { useState } from "react";
 import type { QuickFilterId } from "../state/useWebWorkbenchController";
 
 const quickFilterLabels: Record<QuickFilterId, string> = {
-  all: "All tasks",
-  pinned: "Pinned",
-  alerts: "Needs attention",
-  unassigned: "Unassigned"
+  all: "全部任务",
+  pinned: "已置顶",
+  alerts: "需关注",
+  unassigned: "未分配"
 };
 
 interface TaskListHeaderProps {
@@ -39,16 +39,16 @@ export function TaskListHeader({
   return (
     <div className="task-list-header">
       <div className="task-list-header__intro">
-        <p className="panel__kicker">Task list</p>
-        <h2 className="task-list-header__title">Filtered browser queue</h2>
+        <p className="panel__kicker">任务列表</p>
+        <h2 className="task-list-header__title">当前筛选队列</h2>
         <form className="inline-composer" onSubmit={handleSubmit}>
           <label className="inline-composer__field" htmlFor="new-task-title">
-            <span className="sr-only">New task title</span>
+            <span className="sr-only">新任务标题</span>
             <input
               id="new-task-title"
               type="text"
               value={draftTitle}
-              placeholder="Capture a new browser task"
+              placeholder="输入新任务标题"
               onChange={(event) => setDraftTitle(event.target.value)}
             />
           </label>
@@ -57,7 +57,7 @@ export function TaskListHeader({
             className="inline-composer__button"
             disabled={!isDraftValid}
           >
-            Add task
+            添加任务
           </button>
         </form>
       </div>
@@ -65,7 +65,7 @@ export function TaskListHeader({
       <div className="task-list-header__meta">
         <span className="task-list-header__pill">{quickFilterLabels[quickFilter]}</span>
         <span className="task-list-header__copy">
-          {taskCount} visible of {totalTaskCount}
+          {taskCount} / {totalTaskCount} 可见
         </span>
       </div>
     </div>

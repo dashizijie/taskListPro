@@ -13,7 +13,7 @@ export type WorkbenchAction =
   | { type: "drawer/setOpen"; value: boolean };
 
 export const initialWorkbenchState: WorkbenchState = {
-  workspaceName: "Design Lab",
+  workspaceName: "设计实验室",
   channel: "LOCAL",
   health: "healthy",
   syncLabel: "连接中",
@@ -44,7 +44,7 @@ function createTask(title: string): TaskRecord {
     pinned: false,
     sortIndex: 0,
     assigneeId: "me",
-    assigneeName: "Me",
+  assigneeName: "我",
     versionId: null,
     versionName: null,
     attachmentCount: 0,

@@ -87,7 +87,7 @@ describe("pushTaskUpsert", () => {
     const task = {
       id: "task-1",
       workspaceId: "ws-1",
-      title: "Ship helper contract fix",
+      title: "修复辅助契约",
       priority: "A" as const,
       status: "doing" as const,
       pinned: false,

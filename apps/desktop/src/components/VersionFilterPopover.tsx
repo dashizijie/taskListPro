@@ -3,7 +3,7 @@ interface VersionFilterPopoverProps {
   onChange: (value: string | null) => void;
 }
 
-const options = ["v1.0", "v1.1", "Backlog"];
+const options = ["v1.0", "v1.1", "待整理"];
 
 export function VersionFilterPopover({
   currentValue,
@@ -12,15 +12,15 @@ export function VersionFilterPopover({
   return (
     <div className="version-filter">
       <button
-        aria-label="Filter by version"
+        aria-label="按版本筛选"
         className="toolbar-filters__button"
         type="button"
       >
-        {currentValue ?? "All versions"}
+        {currentValue ?? "全部版本"}
       </button>
       <div className="version-filter__menu">
         <button type="button" onClick={() => onChange(null)}>
-          All versions
+          全部版本
         </button>
         {options.map((option) => (
           <button key={option} type="button" onClick={() => onChange(option)}>

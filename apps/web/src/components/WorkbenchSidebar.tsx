@@ -38,12 +38,12 @@ export function WorkbenchSidebar({
   return (
     <aside
       className="workbench__sidebar workbench__sidebar--left"
-      aria-label="Task filters"
+      aria-label="任务筛选"
     >
       <div className="sidebar-section">
-        <p className="panel__kicker">Browser filters</p>
+        <p className="panel__kicker">筛选条件</p>
         <label className="switch-field" htmlFor="only-my-tasks">
-          <span>Only my tasks</span>
+          <span>只看我的任务</span>
           <input
             id="only-my-tasks"
             type="checkbox"
@@ -55,12 +55,12 @@ export function WorkbenchSidebar({
 
       <div className="sidebar-section">
         <label className="search-field" htmlFor={searchId}>
-          <span className="sidebar-section__heading">Search tasks</span>
+          <span className="sidebar-section__heading">搜索任务</span>
           <input
             id={searchId}
             type="search"
             value={search}
-            placeholder="Search tasks"
+            placeholder="搜索任务"
             onChange={(event) => onSearchChange(event.target.value)}
           />
         </label>

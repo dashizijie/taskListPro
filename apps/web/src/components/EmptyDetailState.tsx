@@ -2,12 +2,12 @@ export function EmptyDetailState() {
   return (
     <aside
       className="workbench__sidebar workbench__sidebar--right detail-state"
-      aria-label="Task details"
+      aria-label="任务详情"
     >
-      <p className="panel__kicker">Task details</p>
-      <h2 className="detail-state__title">Nothing selected yet</h2>
+      <p className="panel__kicker">任务详情</p>
+      <h2 className="detail-state__title">尚未选中任务</h2>
       <p className="detail-state__copy">
-        Select a task to inspect its latest browser-ready summary.
+        选中一条任务后，可在这里查看它的最新摘要。
       </p>
     </aside>
   );

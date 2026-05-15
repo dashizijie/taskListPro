@@ -18,9 +18,9 @@ export const QuickEntryBar = forwardRef<HTMLInputElement, QuickEntryBarProps>(
       >
         <input
           ref={ref}
-          aria-label="Quick entry"
+          aria-label="快速录入"
           className="quick-entry__input"
-          placeholder="Add a task and press Enter"
+          placeholder="输入任务标题，按 Enter 创建"
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />

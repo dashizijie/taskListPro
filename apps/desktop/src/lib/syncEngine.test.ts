@@ -9,13 +9,13 @@ import { createSyncEngine } from "./syncEngine";
 const localTask: TaskRecord = {
   id: "task-1",
   workspaceId: "ws-desktop",
-  title: "Local task",
+  title: "本地任务",
   priority: "C",
   status: "todo",
   pinned: false,
   sortIndex: 10,
   assigneeId: "me",
-  assigneeName: "Me",
+  assigneeName: "我",
   versionId: null,
   versionName: null,
   attachmentCount: 0,
@@ -114,7 +114,7 @@ describe("syncEngine", () => {
     const cloudTask: TaskRecord = {
       ...localTask,
       id: "task-2",
-      title: "Cloud only task",
+      title: "仅云端任务",
       sortIndex: 5,
       updatedAt: "2026-05-14T13:05:00.000Z"
     };

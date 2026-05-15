@@ -6,6 +6,18 @@ interface TaskDetailDrawerProps {
   onClose: () => void;
 }
 
+function formatAssigneeName(value: string | null) {
+  if (!value) {
+    return "未分配";
+  }
+
+  if (value === "Me" || value === "You") {
+    return "我";
+  }
+
+  return value;
+}
+
 export function TaskDetailDrawer({
   isOpen,
   task,
@@ -17,7 +29,7 @@ export function TaskDetailDrawer({
 
   return (
     <aside
-      aria-label="Task details"
+      aria-label="任务详情"
       className="task-drawer"
       role="complementary"
     >
@@ -28,28 +40,28 @@ export function TaskDetailDrawer({
           className="task-drawer__close"
           onClick={onClose}
         >
-          Close
+          关闭
         </button>
       </header>
 
       <section className="task-drawer__section">
-        <h3>Attachments</h3>
-        <p>{task.attachmentCount} linked files</p>
+        <h3>附件</h3>
+        <p>已关联 {task.attachmentCount} 个文件</p>
       </section>
 
       <section className="task-drawer__section">
-        <h3>Assignment</h3>
-        <p>{task.assigneeName ?? "Unassigned"}</p>
+        <h3>分配</h3>
+        <p>{formatAssigneeName(task.assigneeName)}</p>
       </section>
 
       <section className="task-drawer__section">
-        <h3>Version</h3>
-        <p>{task.versionName ?? "No version"}</p>
+        <h3>版本</h3>
+        <p>{task.versionName ?? "无版本"}</p>
       </section>
 
       <section className="task-drawer__section">
-        <h3>Sync status</h3>
-        <p>{task.hasAlert ? "Action needed" : "Healthy"}</p>
+        <h3>同步状态</h3>
+        <p>{task.hasAlert ? "需处理" : "正常"}</p>
       </section>
     </aside>
   );

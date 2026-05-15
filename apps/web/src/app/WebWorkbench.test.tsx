@@ -33,10 +33,10 @@ describe("WebWorkbench", () => {
         workspaceId: "ws-web",
         cursor: "cursor-1",
         tasks: [
-          {
-            id: "task-1",
-            workspaceId: "ws-web",
-            title: "Review browser filters",
+        {
+          id: "task-1",
+          workspaceId: "ws-web",
+          title: "检查浏览器筛选",
             priority: "A",
             status: "doing",
             pinned: true,
@@ -44,7 +44,7 @@ describe("WebWorkbench", () => {
             assigneeId: "user-1",
             assigneeName: "Alex",
             versionId: "v1",
-            versionName: "Launch Board",
+            versionName: "发布看板",
             attachmentCount: 2,
             hasAlert: false,
             updatedAt: "2026-05-14T08:00:00.000Z"
@@ -55,43 +55,43 @@ describe("WebWorkbench", () => {
 
     render(<WebWorkbench />);
 
-    const banner = screen.getByRole("banner", { name: "Web task workbench" });
+    const banner = screen.getByRole("banner", { name: "浏览器任务工作台" });
     expect(banner).toBeInTheDocument();
     expect(
-      within(banner).getByRole("heading", { name: "Web task workbench" })
+      within(banner).getByRole("heading", { name: "浏览器任务台" })
     ).toBeInTheDocument();
     expect(
       within(banner).queryByRole("button", { name: "New draft" })
     ).not.toBeInTheDocument();
 
     expect(
-      screen.getByRole("checkbox", { name: "Only my tasks" })
+      screen.getByRole("checkbox", { name: "只看我的任务" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("searchbox", { name: "Search tasks" })
+      screen.getByRole("searchbox", { name: "搜索任务" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("group", { name: "Quick filters" })
+      screen.getByRole("group", { name: "快捷筛选" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /All tasks/i })
+      screen.getByRole("button", { name: /全部任务/ })
     ).toBeInTheDocument();
-    const versionsRegion = screen.getByRole("region", { name: "Versions" });
+    const versionsRegion = screen.getByRole("region", { name: "版本" });
     expect(
-      within(versionsRegion).getByText("All versions")
+      within(versionsRegion).getByText("全部版本")
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("complementary", { name: "Task filters" })
+      screen.getByRole("complementary", { name: "任务筛选" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Task list" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "任务列表" })).toBeInTheDocument();
     expect(
-      screen.getByRole("complementary", { name: "Task details" })
+      screen.getByRole("complementary", { name: "任务详情" })
     ).toBeInTheDocument();
 
     expect(
-      await screen.findByRole("button", { name: /Review browser filters/i })
+      await screen.findByRole("button", { name: /检查浏览器筛选/i })
     ).toBeInTheDocument();
-    expect(await within(versionsRegion).findByText("Launch Board")).toBeInTheDocument();
+    expect(await within(versionsRegion).findByText("发布看板")).toBeInTheDocument();
   });
 
   it("filters the task list through quick filters and version controls", async () => {
@@ -104,7 +104,7 @@ describe("WebWorkbench", () => {
           {
             id: "task-1",
             workspaceId: "ws-web",
-            title: "Review browser filters",
+            title: "检查浏览器筛选",
             priority: "A",
             status: "doing",
             pinned: true,
@@ -112,7 +112,7 @@ describe("WebWorkbench", () => {
             assigneeId: "user-1",
             assigneeName: "Alex",
             versionId: "v1",
-            versionName: "Launch Board",
+            versionName: "发布看板",
             attachmentCount: 2,
             hasAlert: false,
             updatedAt: "2026-05-14T08:00:00.000Z"
@@ -120,7 +120,7 @@ describe("WebWorkbench", () => {
           {
             id: "task-2",
             workspaceId: "ws-web",
-            title: "Ops review cleanup",
+            title: "整理运维评审",
             priority: "B",
             status: "todo",
             pinned: false,
@@ -128,7 +128,7 @@ describe("WebWorkbench", () => {
             assigneeId: "user-2",
             assigneeName: "Mina",
             versionId: "v2",
-            versionName: "Ops Review",
+            versionName: "运维评审",
             attachmentCount: 0,
             hasAlert: false,
             updatedAt: "2026-05-13T08:00:00.000Z"
@@ -140,55 +140,45 @@ describe("WebWorkbench", () => {
     render(<WebWorkbench />);
 
     expect(
-      await screen.findByRole("button", { name: /Review browser filters/i })
+      await screen.findByRole("button", { name: /检查浏览器筛选/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Ops review cleanup/i })
+      screen.getByRole("button", { name: /整理运维评审/i })
     ).toBeInTheDocument();
 
-    const quickFilters = screen.getByRole("group", { name: "Quick filters" });
+    const quickFilters = screen.getByRole("group", { name: "快捷筛选" });
 
-    fireEvent.click(within(quickFilters).getByRole("button", { name: /Pinned/i }));
+    fireEvent.click(within(quickFilters).getByRole("button", { name: /已置顶/ }));
 
     await waitFor(() => {
+      expect(screen.getByRole("button", { name: /检查浏览器筛选/i })).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: /Review browser filters/i })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: /Ops review cleanup/i })
+        screen.queryByRole("button", { name: /整理运维评审/i })
       ).not.toBeInTheDocument();
     });
 
-    fireEvent.click(within(quickFilters).getByRole("button", { name: /All tasks/i }));
+    fireEvent.click(within(quickFilters).getByRole("button", { name: /全部任务/ }));
 
     await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /Ops review cleanup/i })
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /整理运维评审/i })).toBeInTheDocument();
     });
 
-    const versionsRegion = screen.getByRole("region", { name: "Versions" });
+    const versionsRegion = screen.getByRole("region", { name: "版本" });
 
-    fireEvent.click(within(versionsRegion).getByText("Ops Review"));
+    fireEvent.click(within(versionsRegion).getByText("运维评审"));
 
     await waitFor(() => {
+      expect(screen.getByRole("button", { name: /整理运维评审/i })).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: /Ops review cleanup/i })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: /Review browser filters/i })
+        screen.queryByRole("button", { name: /检查浏览器筛选/i })
       ).not.toBeInTheDocument();
     });
 
-    fireEvent.click(within(versionsRegion).getByText("All versions"));
+    fireEvent.click(within(versionsRegion).getByText("全部版本"));
 
     await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /Review browser filters/i })
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: /Ops review cleanup/i })
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /检查浏览器筛选/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /整理运维评审/i })).toBeInTheDocument();
     });
   });
 
@@ -205,10 +195,10 @@ describe("WebWorkbench", () => {
     const { container } = render(<App />);
 
     expect(
-      within(container).getByRole("banner", { name: "Web task workbench" })
+      within(container).getByRole("banner", { name: "浏览器任务工作台" })
     ).toBeInTheDocument();
     expect(
-      within(container).getByRole("region", { name: "Task list" })
+      within(container).getByRole("region", { name: "任务列表" })
     ).toBeInTheDocument();
   });
 
@@ -219,7 +209,7 @@ describe("WebWorkbench", () => {
           {
             id: "task-1",
             workspaceId: "ws-web",
-            title: "Review browser filters",
+            title: "检查浏览器筛选",
             priority: "A",
             status: "doing",
             pinned: false,
@@ -235,7 +225,7 @@ describe("WebWorkbench", () => {
         ],
         {
           onlyMine: true,
-          search: "browser",
+          search: "浏览器",
           versionId: null,
           currentAssigneeId: "user-1"
         }
@@ -253,7 +243,7 @@ describe("WebWorkbench", () => {
           {
             id: "task-1",
             workspaceId: "ws-web",
-            title: "Review browser filters",
+            title: "检查浏览器筛选",
             priority: "A",
             status: "doing",
             pinned: true,
@@ -261,7 +251,7 @@ describe("WebWorkbench", () => {
             assigneeId: "user-1",
             assigneeName: "Alex",
             versionId: "v1",
-            versionName: "Launch Board",
+            versionName: "发布看板",
             attachmentCount: 2,
             hasAlert: false,
             updatedAt: "2026-05-14T08:00:00.000Z"
@@ -269,7 +259,7 @@ describe("WebWorkbench", () => {
           {
             id: "task-2",
             workspaceId: "ws-web",
-            title: "Ops review cleanup",
+            title: "整理运维评审",
             priority: "B",
             status: "todo",
             pinned: false,
@@ -277,7 +267,7 @@ describe("WebWorkbench", () => {
             assigneeId: "user-2",
             assigneeName: "Mina",
             versionId: "v2",
-            versionName: "Ops Review",
+            versionName: "运维评审",
             attachmentCount: 0,
             hasAlert: false,
             updatedAt: "2026-05-13T08:00:00.000Z"
@@ -289,9 +279,9 @@ describe("WebWorkbench", () => {
     render(<WebWorkbench />);
 
     const firstTask = await screen.findByRole("button", {
-      name: /Review browser filters/i
+      name: /检查浏览器筛选/i
     });
-    const secondTask = screen.getByRole("button", { name: /Ops review cleanup/i });
+    const secondTask = screen.getByRole("button", { name: /整理运维评审/i });
 
     await waitFor(() => {
       expect(firstTask).toHaveAttribute("aria-current", "true");
@@ -305,14 +295,14 @@ describe("WebWorkbench", () => {
       expect(secondTask).toHaveAttribute("aria-current", "true");
     });
 
-    const detailPanel = screen.getByRole("complementary", { name: "Task details" });
+    const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
 
     expect(
-      within(detailPanel).getByRole("heading", { name: "Ops review cleanup" })
+      within(detailPanel).getByRole("heading", { name: "整理运维评审" })
     ).toBeInTheDocument();
     expect(within(detailPanel).getByText("Mina")).toBeInTheDocument();
     expect(
-      screen.queryByText("Select a task to inspect its latest browser-ready summary.")
+      screen.queryByText("选中一条任务后，可在这里查看它的最新摘要。")
     ).not.toBeInTheDocument();
   });
 
@@ -326,7 +316,7 @@ describe("WebWorkbench", () => {
           {
             id: "task-1",
             workspaceId: "ws-web",
-            title: "Review browser filters",
+            title: "检查浏览器筛选",
             priority: "A",
             status: "doing",
             pinned: true,
@@ -334,7 +324,7 @@ describe("WebWorkbench", () => {
             assigneeId: "user-1",
             assigneeName: "Alex",
             versionId: "v1",
-            versionName: "Launch Board",
+            versionName: "发布看板",
             attachmentCount: 2,
             hasAlert: false,
             updatedAt: "2026-05-14T08:00:00.000Z"
@@ -342,7 +332,7 @@ describe("WebWorkbench", () => {
           {
             id: "task-2",
             workspaceId: "ws-web",
-            title: "Ops review cleanup",
+            title: "整理运维评审",
             priority: "B",
             status: "todo",
             pinned: false,
@@ -350,7 +340,7 @@ describe("WebWorkbench", () => {
             assigneeId: "user-2",
             assigneeName: "Mina",
             versionId: "v2",
-            versionName: "Ops Review",
+            versionName: "运维评审",
             attachmentCount: 0,
             hasAlert: false,
             updatedAt: "2026-05-13T08:00:00.000Z"
@@ -361,10 +351,10 @@ describe("WebWorkbench", () => {
 
     render(<WebWorkbench />);
 
-    await screen.findByRole("button", { name: /Review browser filters/i });
+    await screen.findByRole("button", { name: /检查浏览器筛选/i });
 
-    const firstTask = screen.getByRole("button", { name: /Review browser filters/i });
-    const secondTask = screen.getByRole("button", { name: /Ops review cleanup/i });
+    const firstTask = screen.getByRole("button", { name: /检查浏览器筛选/i });
+    const secondTask = screen.getByRole("button", { name: /整理运维评审/i });
 
     fireEvent.click(secondTask);
 
@@ -373,20 +363,20 @@ describe("WebWorkbench", () => {
       expect(firstTask).not.toHaveAttribute("aria-current");
     });
 
-    const versionsRegion = screen.getByRole("region", { name: "Versions" });
-    fireEvent.click(within(versionsRegion).getByText("Launch Board"));
+    const versionsRegion = screen.getByRole("region", { name: "版本" });
+    fireEvent.click(within(versionsRegion).getByText("发布看板"));
 
-    const detailPanel = screen.getByRole("complementary", { name: "Task details" });
+    const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
 
     await waitFor(() => {
       expect(
-        screen.queryByRole("button", { name: /Ops review cleanup/i })
+        screen.queryByRole("button", { name: /整理运维评审/i })
       ).not.toBeInTheDocument();
       expect(firstTask).not.toHaveAttribute("aria-current");
     });
 
     expect(
-      within(detailPanel).getByRole("heading", { name: "Ops review cleanup" })
+      within(detailPanel).getByRole("heading", { name: "整理运维评审" })
     ).toBeInTheDocument();
   });
 });

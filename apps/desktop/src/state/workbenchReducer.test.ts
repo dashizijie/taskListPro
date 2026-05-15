@@ -9,12 +9,12 @@ describe("workbenchReducer", () => {
   it("creates a new task at the top of the list", () => {
     const next = workbenchReducer(initialWorkbenchState, {
       type: "task/create",
-      title: "Write design review summary"
+      title: "编写设计评审摘要"
     });
     const createdTask = next.tasks[0];
 
     expect(createdTask).toBeDefined();
-    expect(createdTask?.title).toBe("Write design review summary");
+    expect(createdTask?.title).toBe("编写设计评审摘要");
     expect(createdTask?.priority).toBe("C");
     expect(createdTask?.status).toBe("todo");
   });
@@ -26,13 +26,13 @@ describe("workbenchReducer", () => {
         {
           id: "task-1",
           workspaceId: "ws-desktop",
-          title: "Reducer task",
+          title: "归约器任务",
           priority: "C" as const,
           status: "todo" as const,
           pinned: false,
           sortIndex: 0,
           assigneeId: "me",
-          assigneeName: "Me",
+          assigneeName: "我",
           versionId: null,
           versionName: null,
           attachmentCount: 0,

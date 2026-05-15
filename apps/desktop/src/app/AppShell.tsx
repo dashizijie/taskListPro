@@ -33,7 +33,7 @@ const syncEngine = createSyncEngine({
 export function AppShell() {
   const controller = useWorkbenchController({
     workspaceId: "ws-desktop",
-    workspaceName: "Design Lab",
+    workspaceName: "设计实验室",
     database,
     syncWorkspace: (workspaceId) => syncEngine.syncWorkspace(workspaceId),
     now: () => new Date().toISOString()
@@ -75,7 +75,7 @@ export function AppShell() {
 
   const visibleTasks = useMemo(() => {
     return state.tasks.filter((task) => {
-      const matchesMine = !onlyMine || task.assigneeName === "Me";
+      const matchesMine = !onlyMine || task.assigneeId === "me";
       const matchesSearch =
         search.length === 0 ||
         task.title.toLowerCase().includes(search.toLowerCase());
@@ -96,7 +96,7 @@ export function AppShell() {
 
   return (
     <div className="workbench">
-      <header aria-label="Task workbench" className="workbench__topbar">
+      <header aria-label="任务工作台" className="workbench__topbar">
         <StatusCorner
           workspaceName={state.workspaceName}
           channel={state.channel}

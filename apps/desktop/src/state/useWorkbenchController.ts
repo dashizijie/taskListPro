@@ -74,7 +74,7 @@ export function useWorkbenchController(deps: {
           pinned: false,
           sortIndex: 0,
           assigneeId: "me",
-          assigneeName: "Me",
+          assigneeName: "我",
           versionId: null,
           versionName: null,
           attachmentCount: 0,

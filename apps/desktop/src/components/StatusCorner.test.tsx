@@ -7,7 +7,7 @@ describe("StatusCorner", () => {
   it("renders sync detail content on hover", () => {
     render(
       <StatusCorner
-        workspaceName="Design Lab"
+        workspaceName="设计实验室"
         channel="CLOUD"
         health="healthy"
         syncLabel="已同步"
@@ -20,11 +20,11 @@ describe("StatusCorner", () => {
     );
 
     fireEvent.mouseEnter(
-      screen.getByRole("button", { name: "Workspace context" })
+      screen.getByRole("button", { name: "工作区上下文" })
     );
 
-    expect(screen.getByText("Pending mutations")).toBeInTheDocument();
+    expect(screen.getByText("待同步变更")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("Connection").nextElementSibling).toHaveTextContent("CLOUD");
+    expect(screen.getByText("当前通道").nextElementSibling).toHaveTextContent("云端");
   });
 });

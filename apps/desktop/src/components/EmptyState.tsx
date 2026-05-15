@@ -1,8 +1,8 @@
 export function EmptyState() {
   return (
     <section className="empty-state">
-      <h2>There are no tasks yet</h2>
-      <p>Press N to create one, or start typing in the quick entry bar.</p>
+      <h2>当前还没有任务</h2>
+      <p>按 N 新建任务，或直接在顶部快速录入栏输入。</p>
     </section>
   );
 }

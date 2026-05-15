@@ -23,7 +23,7 @@ export function TaskList({
   }
 
   return (
-    <section className="task-list" aria-label="Task stream">
+    <section className="task-list" aria-label="任务流">
       {tasks.map((task) => (
         <TaskRow
           key={task.id}

@@ -23,7 +23,7 @@ function ControllerHarness(props: {
 }) {
   const controller = useWorkbenchController({
     workspaceId: "ws-desktop",
-    workspaceName: "Design Lab",
+    workspaceName: "设计实验室",
     database: props.database,
     syncWorkspace: props.syncWorkspace,
     now: () => "2026-05-14T14:00:00.000Z"
@@ -32,13 +32,13 @@ function ControllerHarness(props: {
   return (
     <div>
       <span>{controller.state.syncLabel}</span>
-      <button onClick={() => void controller.actions.createTask("Write sync notes")}>
+      <button onClick={() => void controller.actions.createTask("编写同步说明")}>
         Create
       </button>
       <button
         onClick={() => {
           if (props.renameTaskId) {
-            void controller.actions.updateTaskTitle(props.renameTaskId, "Renamed task");
+            void controller.actions.updateTaskTitle(props.renameTaskId, "已重命名任务");
           }
         }}
       >
@@ -59,13 +59,13 @@ describe("useWorkbenchController", () => {
       {
         id: "task-1",
         workspaceId: "ws-desktop",
-        title: "Local first task",
+        title: "本地首条任务",
         priority: "C",
         status: "todo",
         pinned: false,
         sortIndex: 10,
         assigneeId: "me",
-        assigneeName: "Me",
+        assigneeName: "我",
         versionId: null,
         versionName: null,
         attachmentCount: 0,
@@ -91,7 +91,7 @@ describe("useWorkbenchController", () => {
       />
     );
 
-    expect(await screen.findByText("Local first task")).toBeInTheDocument();
+    expect(await screen.findByText("本地首条任务")).toBeInTheDocument();
   });
 
   it("persists create and rename actions through the database layer", async () => {
@@ -101,13 +101,13 @@ describe("useWorkbenchController", () => {
       {
         id: "task-1",
         workspaceId: "ws-desktop",
-        title: "Existing task",
+        title: "已有任务",
         priority: "C",
         status: "todo",
         pinned: false,
         sortIndex: 10,
         assigneeId: "me",
-        assigneeName: "Me",
+        assigneeName: "我",
         versionId: null,
         versionName: null,
         attachmentCount: 0,
@@ -138,7 +138,7 @@ describe("useWorkbenchController", () => {
     await screen.findByText("已同步");
 
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await screen.findByText("Write sync notes");
+    await screen.findByText("编写同步说明");
 
     const [createdTask] = await database.listTasks("ws-desktop");
     expect(createdTask?.dirty).toBe(true);
@@ -149,7 +149,7 @@ describe("useWorkbenchController", () => {
       const renamedTask = (await database.listTasks("ws-desktop")).find(
         (task) => task.id === "task-1"
       );
-      expect(renamedTask?.title).toBe("Renamed task");
+      expect(renamedTask?.title).toBe("已重命名任务");
     });
   });
 

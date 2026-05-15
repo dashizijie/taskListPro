@@ -11,13 +11,13 @@ describe("TaskDetailDrawer", () => {
         task={{
           id: "task-1",
           workspaceId: "ws-desktop",
-          title: "Ship dense task workbench shell",
+          title: "交付高密度工作台外壳",
           priority: "S",
           status: "doing",
           pinned: true,
           sortIndex: 10,
           assigneeId: "me",
-          assigneeName: "Me",
+          assigneeName: "我",
           versionId: "v1-0",
           versionName: "v1.0",
           attachmentCount: 2,
@@ -29,11 +29,11 @@ describe("TaskDetailDrawer", () => {
     );
 
     expect(
-      screen.getByRole("complementary", { name: "Task details" })
+      screen.getByRole("complementary", { name: "任务详情" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Attachments")).toBeInTheDocument();
-    expect(screen.getByText("Assignment")).toBeInTheDocument();
-    expect(screen.getByText("Version")).toBeInTheDocument();
-    expect(screen.getByText("Sync status")).toBeInTheDocument();
+    expect(screen.getByText("附件")).toBeInTheDocument();
+    expect(screen.getByText("分配")).toBeInTheDocument();
+    expect(screen.getByText("版本")).toBeInTheDocument();
+    expect(screen.getByText("同步状态")).toBeInTheDocument();
   });
 });

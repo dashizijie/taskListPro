@@ -8,20 +8,20 @@ describe("AppShell", () => {
     render(<AppShell />);
 
     expect(
-      screen.getByRole("button", { name: "Workspace context" })
+      screen.getByRole("button", { name: "工作区上下文" })
     ).toBeInTheDocument();
     expect(screen.getByText("连接中")).toBeInTheDocument();
     expect(
-      screen.getByPlaceholderText("Add a task and press Enter")
+      screen.getByPlaceholderText("输入任务标题，按 Enter 创建")
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("switch", { name: "Only my tasks" })
+      screen.getByRole("switch", { name: "只看我的任务" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Filter by version" })
+      screen.getByRole("button", { name: "按版本筛选" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("searchbox", { name: "Search tasks" })
+      screen.getByRole("searchbox", { name: "搜索任务" })
     ).toBeInTheDocument();
   });
 });

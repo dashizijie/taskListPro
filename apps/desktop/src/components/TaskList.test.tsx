@@ -7,13 +7,13 @@ const tasks = [
   {
     id: "task-1",
     workspaceId: "ws-desktop",
-    title: "Ship dense task workbench shell",
+    title: "交付高密度工作台外壳",
     priority: "S",
     status: "doing",
     pinned: true,
     sortIndex: 10,
     assigneeId: "me",
-    assigneeName: "Me",
+    assigneeName: "我",
     versionId: "v1-0",
     versionName: "v1.0",
     attachmentCount: 2,
@@ -23,7 +23,7 @@ const tasks = [
   {
     id: "task-2",
     workspaceId: "ws-desktop",
-    title: "Review LAN hover status copy",
+    title: "检查局域网悬浮状态文案",
     priority: "B",
     status: "todo",
     pinned: false,
@@ -50,9 +50,9 @@ describe("TaskList", () => {
       />
     );
 
-    expect(screen.getByRole("button", { name: "Pin task" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "置顶任务" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Assign to me" })
+      screen.getByRole("button", { name: "指派给我" })
     ).toBeInTheDocument();
   });
 
@@ -69,14 +69,14 @@ describe("TaskList", () => {
       />
     );
 
-    const input = screen.getByDisplayValue("Ship dense task workbench shell");
+    const input = screen.getByDisplayValue("交付高密度工作台外壳");
     fireEvent.change(input, {
-      target: { value: "Ship polished workbench shell" }
+      target: { value: "交付精修工作台外壳" }
     });
 
     expect(handleTitleChange).toHaveBeenCalledWith(
       "task-1",
-      "Ship polished workbench shell"
+      "交付精修工作台外壳"
     );
   });
 });

@@ -23,11 +23,11 @@ export function ToolbarFilters({
         <input
           type="checkbox"
           role="switch"
-          aria-label="Only my tasks"
+          aria-label="只看我的任务"
           checked={onlyMine}
           onChange={(event) => onOnlyMineChange(event.target.checked)}
         />
-        <span>Mine</span>
+        <span>只看我的</span>
       </label>
 
       <VersionFilterPopover
@@ -38,8 +38,9 @@ export function ToolbarFilters({
       <input
         type="search"
         role="searchbox"
-        aria-label="Search tasks"
+        aria-label="搜索任务"
         className="toolbar-filters__search"
+        placeholder="搜索任务"
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
       />

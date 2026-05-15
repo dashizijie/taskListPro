@@ -18,7 +18,7 @@ export function SidebarFilterGroup({
     <section className="sidebar-section" aria-labelledby="quick-filters-heading">
       <div className="sidebar-section__heading-row">
         <h2 id="quick-filters-heading" className="sidebar-section__heading">
-          Quick filters
+          快捷筛选
         </h2>
       </div>
 

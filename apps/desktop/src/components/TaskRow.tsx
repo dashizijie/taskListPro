@@ -10,6 +10,25 @@ interface TaskRowProps {
   onTitleChange: (taskId: string, title: string) => void;
 }
 
+const statusLabels = {
+  todo: "待办",
+  doing: "进行中",
+  done: "已完成",
+  accepted: "已验收"
+} as const;
+
+function formatAssigneeName(value: string | null) {
+  if (!value) {
+    return "未分配";
+  }
+
+  if (value === "Me" || value === "You") {
+    return "我";
+  }
+
+  return value;
+}
+
 export function TaskRow({
   isSelected,
   task,
@@ -27,16 +46,16 @@ export function TaskRow({
         className={`task-row__priority task-row__priority--${task.priority.toLowerCase()}`}
       />
       <input
-        aria-label={`Task title ${task.id}`}
+        aria-label={`任务标题 ${task.id}`}
         className="task-row__title"
         value={task.title}
         onClick={(event) => event.stopPropagation()}
         onChange={(event) => onTitleChange(task.id, event.target.value)}
       />
-      <span className="task-row__status">{task.status}</span>
-      <span className="task-row__assignee">{task.assigneeName ?? "Unassigned"}</span>
+      <span className="task-row__status">{statusLabels[task.status]}</span>
+      <span className="task-row__assignee">{formatAssigneeName(task.assigneeName)}</span>
       <span className="task-row__attachments">{task.attachmentCount}</span>
-      <span className="task-row__version">{task.versionName ?? "No version"}</span>
+      <span className="task-row__version">{task.versionName ?? "无版本"}</span>
       {task.hasAlert ? <span className="task-row__alert">!</span> : null}
       {isSelected ? <TaskActionStrip onOpenDrawer={onOpenDrawer} /> : null}
     </article>

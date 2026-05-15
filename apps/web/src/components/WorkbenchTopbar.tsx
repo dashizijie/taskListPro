@@ -19,12 +19,12 @@ export function WorkbenchTopbar({
   onRequestTaskComposer
 }: WorkbenchTopbarProps) {
   return (
-    <header className="topbar" role="banner" aria-label="Web task workbench">
+    <header className="topbar" role="banner" aria-label="浏览器任务工作台">
       <div className="topbar__intro">
-        <div className="topbar__eyebrow">Workspace {workspaceId}</div>
-        <h1 className="topbar__title">Web task workbench</h1>
+        <div className="topbar__eyebrow">工作区 {workspaceId}</div>
+        <h1 className="topbar__title">浏览器任务台</h1>
         <p className="topbar__summary">
-          Mouse-first browser desk for filtering, reviewing, and tightening live task queues.
+          以鼠标操作为主的任务台，用于筛选、浏览和整理当前任务。
         </p>
       </div>
 
@@ -32,7 +32,7 @@ export function WorkbenchTopbar({
         <div className="topbar__count-block">
           <span className="topbar__count">{taskCount}</span>
           <span className="topbar__count-copy">
-            Showing {taskCount} of {totalTaskCount} tasks
+            显示 {taskCount} / {totalTaskCount} 项任务
           </span>
         </div>
 
@@ -42,7 +42,7 @@ export function WorkbenchTopbar({
             className="topbar__action"
             onClick={onRequestTaskComposer}
           >
-            New task
+            新建任务
           </button>
           <SyncStatusIndicator status={syncStatus} message={syncMessage} />
         </div>

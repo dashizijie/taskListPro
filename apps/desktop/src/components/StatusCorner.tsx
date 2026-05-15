@@ -10,6 +10,25 @@ interface StatusCornerProps {
   syncDetails: WorkbenchSyncDetails;
 }
 
+const channelLabels = {
+  LOCAL: "本地",
+  LAN: "局域网",
+  CLOUD: "云端"
+} as const;
+
+function formatSyncTime(value: string | null) {
+  if (!value) {
+    return "从未";
+  }
+
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(new Date(value));
+}
+
 export function StatusCorner({
   workspaceName,
   channel,
@@ -27,12 +46,12 @@ export function StatusCorner({
     >
       <button
         type="button"
-        aria-label="Workspace context"
+        aria-label="工作区上下文"
         className={`status-corner status-corner--${health}`}
       >
         <span className="status-corner__workspace">{workspaceName}</span>
         <span className="status-corner__meta">
-          <span className="status-corner__channel">{channel}</span>
+          <span className="status-corner__channel">{channelLabels[channel]}</span>
           <span className="status-corner__sync">
             <span aria-hidden="true" className="status-corner__dot" />
             {syncLabel}
@@ -42,16 +61,16 @@ export function StatusCorner({
       {open ? (
         <section className="status-hover-card">
           <div className="status-hover-card__row">
-            <span>Last sync</span>
-            <strong>{syncDetails.lastSyncAt ?? "Never"}</strong>
+            <span>上次同步</span>
+            <strong>{formatSyncTime(syncDetails.lastSyncAt)}</strong>
           </div>
           <div className="status-hover-card__row">
-            <span>Pending mutations</span>
+            <span>待同步变更</span>
             <strong>{syncDetails.pendingMutations}</strong>
           </div>
           <div className="status-hover-card__row">
-            <span>Connection</span>
-            <strong>{channel}</strong>
+            <span>当前通道</span>
+            <strong>{channelLabels[channel]}</strong>
           </div>
         </section>
       ) : null}

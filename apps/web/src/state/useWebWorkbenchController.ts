@@ -68,7 +68,7 @@ function buildDraftTask(
     pinned: false,
     sortIndex,
     assigneeId: currentAssigneeId,
-    assigneeName: "You",
+    assigneeName: "我",
     versionId,
     versionName,
     attachmentCount: 0,
@@ -93,12 +93,12 @@ function applyQuickFilter(tasks: TaskRecord[], quickFilter: QuickFilterId): Task
 
 function buildQuickFilters(tasks: TaskRecord[]): QuickFilterOption[] {
   return [
-    { id: "all", label: "All tasks", count: tasks.length },
-    { id: "pinned", label: "Pinned", count: tasks.filter((task) => task.pinned).length },
-    { id: "alerts", label: "Needs attention", count: tasks.filter((task) => task.hasAlert).length },
+    { id: "all", label: "全部任务", count: tasks.length },
+    { id: "pinned", label: "已置顶", count: tasks.filter((task) => task.pinned).length },
+    { id: "alerts", label: "需关注", count: tasks.filter((task) => task.hasAlert).length },
     {
       id: "unassigned",
-      label: "Unassigned",
+      label: "未分配",
       count: tasks.filter((task) => task.assigneeId === null).length
     }
   ];
@@ -127,7 +127,7 @@ function buildVersionOptions(tasks: TaskRecord[]): VersionOption[] {
   }
 
   return [
-    { id: null, label: "All versions", count: tasks.length },
+    { id: null, label: "全部版本", count: tasks.length },
     ...[...versionMap.values()].sort((left, right) => left.label.localeCompare(right.label))
   ];
 }
@@ -141,7 +141,7 @@ export function useWebWorkbenchController() {
   const [quickFilter, setQuickFilter] = useState<QuickFilterId>("all");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("syncing");
-  const [syncMessage, setSyncMessage] = useState("Loading browser snapshot");
+  const [syncMessage, setSyncMessage] = useState("正在加载工作区快照");
 
   useEffect(() => {
     saveWorkbenchPrefs(DEFAULT_WORKSPACE_ID, {
@@ -156,7 +156,7 @@ export function useWebWorkbenchController() {
 
     async function loadSnapshot() {
       setSyncStatus("syncing");
-      setSyncMessage("Loading browser snapshot");
+      setSyncMessage("正在加载工作区快照");
 
       try {
         const snapshot = await fetchWorkspaceSnapshot(undefined, DEFAULT_WORKSPACE_ID);
@@ -170,7 +170,7 @@ export function useWebWorkbenchController() {
         setTasks(sortedTasks);
         setSelectedTaskId(sortedTasks[0]?.id ?? null);
         setSyncStatus("synced");
-        setSyncMessage(`Snapshot ${snapshot.cursor} loaded`);
+        setSyncMessage(`快照 ${snapshot.cursor} 已加载`);
       } catch {
         if (cancelled) {
           return;
@@ -179,7 +179,7 @@ export function useWebWorkbenchController() {
         setTasks([]);
         setSelectedTaskId(null);
         setSyncStatus("error");
-        setSyncMessage("Snapshot unavailable");
+        setSyncMessage("工作区快照暂不可用");
       }
     }
 
@@ -262,21 +262,21 @@ export function useWebWorkbenchController() {
     setTasks((currentTasks) => sortTasks([...currentTasks, draftTask]));
     setSelectedTaskId(draftTask.id);
     setSyncStatus("syncing");
-    setSyncMessage("Saving task draft");
+    setSyncMessage("正在保存任务草稿");
 
     try {
-      const response = await pushTaskUpsert(
+      await pushTaskUpsert(
         undefined,
         DEFAULT_WORKSPACE_ID,
         draftTask
       );
 
       setSyncStatus("synced");
-      setSyncMessage("Task synced to cloud");
+      setSyncMessage("任务已同步到云端");
       return true;
     } catch {
       setSyncStatus("error");
-      setSyncMessage("Task sync failed");
+      setSyncMessage("任务同步失败");
       return false;
     }
   }
