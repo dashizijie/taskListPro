@@ -6,6 +6,27 @@ export const TASK_STATUSES = ["todo", "doing", "done", "accepted"] as const;
 
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
+export const ASSIGNMENT_TARGET_KINDS = ["self", "member", "device"] as const;
+
+export type AssignmentTargetKind = (typeof ASSIGNMENT_TARGET_KINDS)[number];
+
+export const ASSIGNMENT_TARGET_SOURCES = ["cloud", "lan"] as const;
+
+export type AssignmentTargetSource = (typeof ASSIGNMENT_TARGET_SOURCES)[number];
+
+export interface AssignmentTarget {
+  id: string;
+  workspaceId: string;
+  name: string;
+  kind: AssignmentTargetKind;
+  source: AssignmentTargetSource;
+  clientType: string | null;
+  online: boolean;
+  lastSeenAt: string | null;
+  isCurrent: boolean;
+  sortOrder: number;
+}
+
 export interface TaskRecord {
   id: string;
   workspaceId: string;

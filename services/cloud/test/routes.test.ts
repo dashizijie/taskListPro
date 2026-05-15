@@ -49,6 +49,94 @@ describe("cloud routes", () => {
     expect(response.json()).toEqual({ ok: true });
   });
 
+  it("returns assignment targets for a workspace", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/assignment-targets/ws-1"
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      workspaceId: "ws-1",
+      targets: [
+        {
+          id: "me",
+          workspaceId: "ws-1",
+          name: "当前账号",
+          kind: "self",
+          source: "cloud",
+          clientType: "desktop-app",
+          online: true,
+          lastSeenAt: "2026-05-15T08:00:00.000Z",
+          isCurrent: true,
+          sortOrder: 0
+        },
+        {
+          id: "user-2",
+          workspaceId: "ws-1",
+          name: "Mina",
+          kind: "member",
+          source: "cloud",
+          clientType: null,
+          online: true,
+          lastSeenAt: "2026-05-15T08:10:00.000Z",
+          isCurrent: false,
+          sortOrder: 20
+        }
+      ]
+    });
+  });
+
+  it("returns the seeded desktop assignment targets for ws-desktop", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/assignment-targets/ws-desktop"
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      workspaceId: "ws-desktop",
+      targets: [
+        {
+          id: "me",
+          workspaceId: "ws-desktop",
+          name: "当前账号",
+          kind: "self",
+          source: "cloud",
+          clientType: "desktop-app",
+          online: true,
+          lastSeenAt: "2026-05-15T08:00:00.000Z",
+          isCurrent: true,
+          sortOrder: 0
+        },
+        {
+          id: "user-2",
+          workspaceId: "ws-desktop",
+          name: "Mina",
+          kind: "member",
+          source: "cloud",
+          clientType: null,
+          online: true,
+          lastSeenAt: "2026-05-15T08:10:00.000Z",
+          isCurrent: false,
+          sortOrder: 20
+        },
+        {
+          id: "device-lan-host",
+          workspaceId: "ws-desktop",
+          name: "局域网主机",
+          kind: "device",
+          source: "cloud",
+          clientType: "lan-host",
+          online: false,
+          lastSeenAt: "2026-05-15T07:20:00.000Z",
+          isCurrent: false,
+          sortOrder: 30
+        }
+      ]
+    });
+  });
+
   it("stores task upserts in memory and serves snapshots by workspace", async () => {
     const upsertResponse = await app.inject({
       method: "POST",
