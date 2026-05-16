@@ -340,4 +340,38 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
     expect(screen.getByText("已选择：需求说明.txt")).toBeInTheDocument();
   });
+
+  it("shows an unsupported type message when adding an unsupported attachment", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const attachmentInput = await screen.findByLabelText("添加附件");
+    const file = new File(["archive"], "归档包.zip", { type: "application/zip" });
+
+    fireEvent.change(attachmentInput, {
+      target: {
+        files: [file]
+      }
+    });
+
+    expect(screen.getByText("暂不支持该附件类型")).toBeInTheDocument();
+    expect(screen.getByText("已选择：归档包.zip")).toBeInTheDocument();
+  });
 });

@@ -4,10 +4,49 @@ interface TaskAttachmentSectionProps {
   attachmentCount: number;
 }
 
+const SUPPORTED_ATTACHMENT_EXTENSIONS = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "bmp",
+  "gif",
+  "webp",
+  "ppt",
+  "pptx",
+  "txt",
+  "xls",
+  "xlsx",
+  "doc",
+  "docx",
+  "pdf",
+  "csv",
+  "md"
+]);
+
+const ATTACHMENT_ACCEPT_VALUE = Array.from(SUPPORTED_ATTACHMENT_EXTENSIONS)
+  .map((extension) => `.${extension}`)
+  .join(",");
+
+interface SelectedAttachment {
+  name: string;
+  message: string;
+}
+
+function getAttachmentExtension(fileName: string) {
+  const dotIndex = fileName.lastIndexOf(".");
+
+  if (dotIndex <= 0 || dotIndex === fileName.length - 1) {
+    return "";
+  }
+
+  return fileName.slice(dotIndex + 1).toLowerCase();
+}
+
 export function TaskAttachmentSection({
   attachmentCount
 }: TaskAttachmentSectionProps) {
-  const [selectedAttachmentName, setSelectedAttachmentName] = useState<string | null>(null);
+  const [selectedAttachment, setSelectedAttachment] =
+    useState<SelectedAttachment | null>(null);
 
   return (
     <section
@@ -47,16 +86,31 @@ export function TaskAttachmentSection({
         <input
           type="file"
           aria-label="添加附件"
+          accept={ATTACHMENT_ACCEPT_VALUE}
           onChange={(event) => {
-            setSelectedAttachmentName(event.target.files?.[0]?.name ?? null);
+            const file = event.target.files?.[0] ?? null;
+
+            if (!file) {
+              setSelectedAttachment(null);
+              return;
+            }
+
+            const extension = getAttachmentExtension(file.name);
+
+            setSelectedAttachment({
+              name: file.name,
+              message: SUPPORTED_ATTACHMENT_EXTENSIONS.has(extension)
+                ? "附件上传暂未接入当前通道"
+                : "暂不支持该附件类型"
+            });
           }}
         />
       </label>
 
-      {selectedAttachmentName ? (
+      {selectedAttachment ? (
         <div className="attachment-section__notice" role="status">
-          <p className="attachment-section__count">附件上传暂未接入当前通道</p>
-          <p className="attachment-section__copy">已选择：{selectedAttachmentName}</p>
+          <p className="attachment-section__count">{selectedAttachment.message}</p>
+          <p className="attachment-section__copy">已选择：{selectedAttachment.name}</p>
         </div>
       ) : null}
     </section>
