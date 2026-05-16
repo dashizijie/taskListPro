@@ -374,4 +374,40 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("暂不支持该附件类型")).toBeInTheDocument();
     expect(screen.getByText("已选择：归档包.zip")).toBeInTheDocument();
   });
+
+  it("shows the attachment status when dropping a supported file on the attachment area", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const attachmentDropzone = (await screen.findByText("添加附件")).closest("label");
+    const file = new File(["# plan"], "同步计划.md", { type: "text/markdown" });
+
+    expect(attachmentDropzone).toBeInstanceOf(HTMLLabelElement);
+
+    fireEvent.drop(attachmentDropzone as HTMLLabelElement, {
+      dataTransfer: {
+        files: [file]
+      }
+    });
+
+    expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
+    expect(screen.getByText("已选择：同步计划.md")).toBeInTheDocument();
+  });
 });

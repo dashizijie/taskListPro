@@ -538,6 +538,16 @@
   border-radius: var(--wb-radius-md);
   background: rgba(255, 252, 248, 0.76);
   color: var(--wb-text);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.attachment-section__upload--dragging {
+  border-color: rgba(138, 61, 43, 0.46);
+  background: rgba(255, 247, 236, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(138, 61, 43, 0.16);
 }
 
 .attachment-section__upload-label {

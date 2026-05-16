@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type DragEvent, useState } from "react";
 
 interface TaskAttachmentSectionProps {
   attachmentCount: number;
@@ -42,11 +42,42 @@ function getAttachmentExtension(fileName: string) {
   return fileName.slice(dotIndex + 1).toLowerCase();
 }
 
+function createSelectedAttachment(file: File): SelectedAttachment {
+  const extension = getAttachmentExtension(file.name);
+
+  return {
+    name: file.name,
+    message: SUPPORTED_ATTACHMENT_EXTENSIONS.has(extension)
+      ? "附件上传暂未接入当前通道"
+      : "暂不支持该附件类型"
+  };
+}
+
 export function TaskAttachmentSection({
   attachmentCount
 }: TaskAttachmentSectionProps) {
   const [selectedAttachment, setSelectedAttachment] =
     useState<SelectedAttachment | null>(null);
+  const [isDraggingAttachment, setIsDraggingAttachment] = useState(false);
+
+  function handleAttachmentFile(file: File | null) {
+    setSelectedAttachment(file ? createSelectedAttachment(file) : null);
+  }
+
+  function handleAttachmentDrag(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setIsDraggingAttachment(true);
+  }
+
+  function handleAttachmentDragLeave() {
+    setIsDraggingAttachment(false);
+  }
+
+  function handleAttachmentDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setIsDraggingAttachment(false);
+    handleAttachmentFile(event.dataTransfer.files?.[0] ?? null);
+  }
 
   return (
     <section
@@ -81,28 +112,25 @@ export function TaskAttachmentSection({
         </div>
       )}
 
-      <label className="attachment-section__upload">
+      <label
+        className={`attachment-section__upload${
+          isDraggingAttachment ? " attachment-section__upload--dragging" : ""
+        }`}
+        onDragEnter={handleAttachmentDrag}
+        onDragOver={handleAttachmentDrag}
+        onDragLeave={handleAttachmentDragLeave}
+        onDrop={handleAttachmentDrop}
+      >
         <span className="attachment-section__upload-label">添加附件</span>
+        <span className="attachment-section__copy">
+          点击选择，或拖拽文件到这里。
+        </span>
         <input
           type="file"
           aria-label="添加附件"
           accept={ATTACHMENT_ACCEPT_VALUE}
           onChange={(event) => {
-            const file = event.target.files?.[0] ?? null;
-
-            if (!file) {
-              setSelectedAttachment(null);
-              return;
-            }
-
-            const extension = getAttachmentExtension(file.name);
-
-            setSelectedAttachment({
-              name: file.name,
-              message: SUPPORTED_ATTACHMENT_EXTENSIONS.has(extension)
-                ? "附件上传暂未接入当前通道"
-                : "暂不支持该附件类型"
-            });
+            handleAttachmentFile(event.target.files?.[0] ?? null);
           }}
         />
       </label>
