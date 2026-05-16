@@ -11,6 +11,7 @@ interface TaskRowProps {
   onOpenContextMenu: () => void;
   onCloseContextMenu: () => void;
   onAssignToCurrentUser: (taskId: string) => void;
+  onClearTaskAssignee: (taskId: string) => void;
   onUpdateTaskDetails: (taskId: string, details: TaskRowUpdate) => void;
   onMoveTaskToTop: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
@@ -33,6 +34,7 @@ export function TaskRow({
   onOpenContextMenu,
   onCloseContextMenu,
   onAssignToCurrentUser,
+  onClearTaskAssignee,
   onUpdateTaskDetails,
   onMoveTaskToTop,
   onDeleteTask,
@@ -138,6 +140,15 @@ export function TaskRow({
             onClick={() => runContextAction(() => onAssignToCurrentUser(task.id))}
           >
             分配给当前账号
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="task-row__context-action"
+            disabled={isTaskActionDisabled}
+            onClick={() => runContextAction(() => onClearTaskAssignee(task.id))}
+          >
+            取消分配
           </button>
           <button
             type="button"

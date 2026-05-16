@@ -1187,6 +1187,84 @@ describe("WebWorkbench interactions", () => {
     confirmSpy.mockRestore();
   });
 
+  it("clears task assignment from the task context menu", async () => {
+    const deferredUpsert = createDeferredResponse<{
+      ok: boolean;
+      json: () => Promise<{
+        accepted: string[];
+        cursor: string;
+      }>;
+    }>();
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-context-clear-assignee",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "右键取消分配任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: "user-2",
+              assigneeName: "Mina",
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      })
+      .mockImplementationOnce(() => deferredUpsert.promise);
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-1")).toHaveTextContent("Mina");
+    });
+
+    fireEvent.contextMenu(getTaskRow("task-1"));
+
+    const menu = screen.getByRole("menu", { name: "右键取消分配任务 操作菜单" });
+
+    expect(within(menu).getByRole("menuitem", { name: "取消分配" })).toBeInTheDocument();
+
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "取消分配" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("menu", { name: "右键取消分配任务 操作菜单" })).not.toBeInTheDocument();
+      expect(getTaskSelectButton("task-1")).toHaveTextContent("未分配");
+    });
+    expect(screen.getByText("正在同步任务分配")).toBeInTheDocument();
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("/api/v1/sync/upsert");
+
+    deferredUpsert.resolve({
+      ok: true,
+      json: async () => ({
+        accepted: ["task-1"],
+        cursor: "cursor-context-clear-assignee-2"
+      })
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("任务已同步到云端")).toBeInTheDocument();
+    });
+  });
+
   it("closes the task context menu with Escape and outside clicks", async () => {
     fetchMock
       .mockResolvedValueOnce({

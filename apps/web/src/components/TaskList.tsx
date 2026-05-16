@@ -8,6 +8,7 @@ interface TaskListProps {
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
   onAssignToCurrentUser: (taskId: string) => void;
+  onClearTaskAssignee: (taskId: string) => void;
   onUpdateTaskDetails: (
     taskId: string,
     details: Partial<Pick<TaskRecord, "pinned">>
@@ -23,6 +24,7 @@ export function TaskList({
   selectedTaskId,
   onSelectTask,
   onAssignToCurrentUser,
+  onClearTaskAssignee,
   onUpdateTaskDetails,
   onMoveTaskToTop,
   onDeleteTask,
@@ -87,6 +89,7 @@ export function TaskList({
           onOpenContextMenu={() => setOpenContextMenuTaskId(task.id)}
           onCloseContextMenu={() => setOpenContextMenuTaskId(null)}
           onAssignToCurrentUser={onAssignToCurrentUser}
+          onClearTaskAssignee={onClearTaskAssignee}
           onUpdateTaskDetails={onUpdateTaskDetails}
           onMoveTaskToTop={onMoveTaskToTop}
           onDeleteTask={onDeleteTask}
