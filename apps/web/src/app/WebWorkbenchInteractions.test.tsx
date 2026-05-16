@@ -1265,6 +1265,78 @@ describe("WebWorkbench interactions", () => {
     });
   });
 
+  it("focuses the detail title editor from the task context menu", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-context-edit-title",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "当前详情任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "右键编辑标题任务",
+              priority: "A",
+              status: "doing",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T07:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
+    });
+
+    fireEvent.contextMenu(getTaskRow("task-2"));
+
+    const menu = screen.getByRole("menu", { name: "右键编辑标题任务 操作菜单" });
+
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "编辑标题" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("menu", { name: "右键编辑标题任务 操作菜单" })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "右键编辑标题任务" })).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "任务标题" })).toHaveFocus();
+    });
+    expect(screen.getByRole("textbox", { name: "任务标题" })).toHaveValue("右键编辑标题任务");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("closes the task context menu with Escape and outside clicks", async () => {
     fetchMock
       .mockResolvedValueOnce({

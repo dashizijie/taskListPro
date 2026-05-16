@@ -10,6 +10,7 @@ interface TaskRowProps {
   onSelect: () => void;
   onOpenContextMenu: () => void;
   onCloseContextMenu: () => void;
+  onEditTaskTitle: (taskId: string) => void;
   onAssignToCurrentUser: (taskId: string) => void;
   onClearTaskAssignee: (taskId: string) => void;
   onUpdateTaskDetails: (taskId: string, details: TaskRowUpdate) => void;
@@ -33,6 +34,7 @@ export function TaskRow({
   onSelect,
   onOpenContextMenu,
   onCloseContextMenu,
+  onEditTaskTitle,
   onAssignToCurrentUser,
   onClearTaskAssignee,
   onUpdateTaskDetails,
@@ -109,6 +111,14 @@ export function TaskRow({
             onClick={() => runContextAction(onSelect)}
           >
             打开详情
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="task-row__context-action"
+            onClick={() => runContextAction(() => onEditTaskTitle(task.id))}
+          >
+            编辑标题
           </button>
           <button
             type="button"

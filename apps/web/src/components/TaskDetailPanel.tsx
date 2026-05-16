@@ -215,6 +215,7 @@ export function TaskDetailPanel({
             <label className="detail-panel__field">
               <span>任务标题</span>
               <input
+                id="task-detail-title-input"
                 type="text"
                 value={titleDraft}
                 disabled={taskDetailsDisabled}

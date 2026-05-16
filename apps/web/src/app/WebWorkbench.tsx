@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { TaskDetailPanel } from "../components/TaskDetailPanel";
 import { TaskList } from "../components/TaskList";
@@ -9,6 +9,7 @@ import { useWebWorkbenchController } from "../state/useWebWorkbenchController";
 
 export function WebWorkbench() {
   const controller = useWebWorkbenchController();
+  const [pendingTitleEditTaskId, setPendingTitleEditTaskId] = useState<string | null>(null);
   const currentUserAssignmentDisabled =
     controller.isTaskMutating ||
     controller.assignmentState === "loading" ||
@@ -22,6 +23,28 @@ export function WebWorkbench() {
       taskComposerInput.select();
     }
   }
+
+  function focusTaskTitleEditor(taskId: string) {
+    controller.setSelectedTaskId(taskId);
+    setPendingTitleEditTaskId(taskId);
+  }
+
+  useEffect(() => {
+    if (
+      pendingTitleEditTaskId === null ||
+      controller.selectedTaskId !== pendingTitleEditTaskId
+    ) {
+      return;
+    }
+
+    const titleInput = document.getElementById("task-detail-title-input");
+
+    if (titleInput instanceof HTMLInputElement) {
+      titleInput.focus();
+      titleInput.select();
+      setPendingTitleEditTaskId(null);
+    }
+  }, [controller.selectedTaskId, pendingTitleEditTaskId]);
 
   useEffect(() => {
     function isEditableEventTarget(target: EventTarget | null) {
@@ -104,6 +127,7 @@ export function WebWorkbench() {
             tasks={controller.tasks}
             selectedTaskId={controller.selectedTaskId}
             onSelectTask={controller.setSelectedTaskId}
+            onEditTaskTitle={focusTaskTitleEditor}
             onAssignToCurrentUser={controller.assignToCurrentUser}
             onClearTaskAssignee={controller.clearTaskAssignee}
             onUpdateTaskDetails={controller.updateTaskDetails}
