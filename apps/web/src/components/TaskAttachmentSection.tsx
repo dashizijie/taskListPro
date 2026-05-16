@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 interface TaskAttachmentSectionProps {
   attachmentCount: number;
 }
@@ -5,6 +7,8 @@ interface TaskAttachmentSectionProps {
 export function TaskAttachmentSection({
   attachmentCount
 }: TaskAttachmentSectionProps) {
+  const [selectedAttachmentName, setSelectedAttachmentName] = useState<string | null>(null);
+
   return (
     <section
       className="attachment-section"
@@ -37,6 +41,24 @@ export function TaskAttachmentSection({
           </p>
         </div>
       )}
+
+      <label className="attachment-section__upload">
+        <span className="attachment-section__upload-label">添加附件</span>
+        <input
+          type="file"
+          aria-label="添加附件"
+          onChange={(event) => {
+            setSelectedAttachmentName(event.target.files?.[0]?.name ?? null);
+          }}
+        />
+      </label>
+
+      {selectedAttachmentName ? (
+        <div className="attachment-section__notice" role="status">
+          <p className="attachment-section__count">附件上传暂未接入当前通道</p>
+          <p className="attachment-section__copy">已选择：{selectedAttachmentName}</p>
+        </div>
+      ) : null}
     </section>
   );
 }

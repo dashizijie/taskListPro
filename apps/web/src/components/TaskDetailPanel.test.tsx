@@ -306,4 +306,38 @@ describe("TaskDetailPanel assignment surface", () => {
 
     expect(onMoveTaskToTop).toHaveBeenCalledWith("task-1");
   });
+
+  it("shows a controlled unavailable-channel message when adding an attachment", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const attachmentInput = await screen.findByLabelText("添加附件");
+    const file = new File(["hello"], "需求说明.txt", { type: "text/plain" });
+
+    fireEvent.change(attachmentInput, {
+      target: {
+        files: [file]
+      }
+    });
+
+    expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
+    expect(screen.getByText("已选择：需求说明.txt")).toBeInTheDocument();
+  });
 });

@@ -520,13 +520,38 @@
 
 .detail-panel__section,
 .attachment-section__card,
-.attachment-section__empty {
+.attachment-section__empty,
+.attachment-section__notice {
   padding: 14px;
   border: 1px solid rgba(92, 72, 52, 0.12);
   border-radius: var(--wb-radius-lg);
   background:
     linear-gradient(180deg, rgba(255, 252, 248, 0.96), rgba(244, 236, 226, 0.9));
   box-shadow: var(--wb-shadow-soft);
+}
+
+.attachment-section__upload {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--wb-line-strong);
+  border-radius: var(--wb-radius-md);
+  background: rgba(255, 252, 248, 0.76);
+  color: var(--wb-text);
+}
+
+.attachment-section__upload-label {
+  font-weight: 700;
+}
+
+.attachment-section__upload input {
+  color: var(--wb-muted);
+}
+
+.attachment-section__notice {
+  border-color: rgba(138, 61, 43, 0.28);
+  background:
+    linear-gradient(180deg, rgba(255, 247, 236, 0.98), rgba(246, 229, 211, 0.92));
 }
 
 .detail-panel__section-heading {
