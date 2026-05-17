@@ -579,6 +579,26 @@
   line-height: 1.5;
 }
 
+.attachment-section__preview-label {
+  margin: 0 0 6px;
+  color: var(--wb-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.attachment-section__preview-text {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  color: var(--wb-text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .detail-panel__section-heading {
   display: grid;
   gap: 4px;

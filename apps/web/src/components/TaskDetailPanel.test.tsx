@@ -376,7 +376,7 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("该类型暂不提供页内预览，请等待下载通道接入。")).toBeInTheDocument();
   });
 
-  it("shows the attachment status when dropping a supported file on the attachment area", async () => {
+  it("shows a local text preview when dropping a supported text attachment", async () => {
     render(
       <TaskDetailPanel
         task={createTask()}
@@ -398,7 +398,9 @@ describe("TaskDetailPanel assignment surface", () => {
     );
 
     const attachmentDropzone = (await screen.findByText("添加附件")).closest("label");
-    const file = new File(["# plan"], "同步计划.md", { type: "text/markdown" });
+    const file = new File(["# 同步计划\n第一步：确认任务状态"], "同步计划.md", {
+      type: "text/markdown"
+    });
 
     expect(attachmentDropzone).toBeInstanceOf(HTMLLabelElement);
 
@@ -411,7 +413,8 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
     expect(screen.getByText("已选择：同步计划.md")).toBeInTheDocument();
     expect(screen.getByText("预览方式：文本预览")).toBeInTheDocument();
-    expect(screen.getByText("文本预览将在文件读取接入后显示。")).toBeInTheDocument();
+    expect(await screen.findByText("文本预览内容")).toBeInTheDocument();
+    expect(screen.getByText(/第一步：确认任务状态/)).toBeInTheDocument();
   });
 
   it("shows the attachment status when pasting a supported file into the selected task", async () => {

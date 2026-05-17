@@ -1,4 +1,4 @@
-import { type DragEvent, useEffect, useState } from "react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
 
 import {
   ATTACHMENT_ACCEPT_VALUE,
@@ -9,6 +9,8 @@ import {
 interface TaskAttachmentSectionProps {
   attachmentCount: number;
 }
+
+const TEXT_PREVIEW_LIMIT = 1000;
 
 function isEditableEventTarget(target: EventTarget | null) {
   return (
@@ -25,9 +27,40 @@ export function TaskAttachmentSection({
   const [selectedAttachment, setSelectedAttachment] =
     useState<SelectedAttachment | null>(null);
   const [isDraggingAttachment, setIsDraggingAttachment] = useState(false);
+  const [textPreview, setTextPreview] = useState<string | null>(null);
+  const previewRequestIdRef = useRef(0);
 
-  function handleAttachmentFile(file: File | null) {
-    setSelectedAttachment(file ? createSelectedAttachment(file) : null);
+  async function handleAttachmentFile(file: File | null) {
+    const previewRequestId = previewRequestIdRef.current + 1;
+    previewRequestIdRef.current = previewRequestId;
+
+    if (!file) {
+      setSelectedAttachment(null);
+      setTextPreview(null);
+      return;
+    }
+
+    const nextAttachment = createSelectedAttachment(file);
+    setSelectedAttachment(nextAttachment);
+    setTextPreview(null);
+
+    if (nextAttachment.previewStrategy !== "text") {
+      return;
+    }
+
+    try {
+      const text = await readAttachmentText(file);
+
+      if (previewRequestIdRef.current !== previewRequestId) {
+        return;
+      }
+
+      setTextPreview(getTextPreviewContent(text));
+    } catch {
+      if (previewRequestIdRef.current === previewRequestId) {
+        setTextPreview("文本预览读取失败。");
+      }
+    }
   }
 
   useEffect(() => {
@@ -43,7 +76,7 @@ export function TaskAttachmentSection({
       }
 
       event.preventDefault();
-      handleAttachmentFile(file);
+      void handleAttachmentFile(file);
     }
 
     window.addEventListener("paste", handleAttachmentPaste);
@@ -65,7 +98,7 @@ export function TaskAttachmentSection({
   function handleAttachmentDrop(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault();
     setIsDraggingAttachment(false);
-    handleAttachmentFile(event.dataTransfer.files?.[0] ?? null);
+    void handleAttachmentFile(event.dataTransfer.files?.[0] ?? null);
   }
 
   return (
@@ -119,7 +152,7 @@ export function TaskAttachmentSection({
           aria-label="添加附件"
           accept={ATTACHMENT_ACCEPT_VALUE}
           onChange={(event) => {
-            handleAttachmentFile(event.target.files?.[0] ?? null);
+            void handleAttachmentFile(event.target.files?.[0] ?? null);
           }}
         />
       </label>
@@ -132,12 +165,57 @@ export function TaskAttachmentSection({
             预览方式：{selectedAttachment.previewLabel}
           </p>
           <div className="attachment-section__preview">
-            <p className="attachment-section__preview-copy">
-              {selectedAttachment.previewPlaceholder}
-            </p>
+            {selectedAttachment.previewStrategy === "text" && textPreview !== null ? (
+              <>
+                <p className="attachment-section__preview-label">文本预览内容</p>
+                <pre className="attachment-section__preview-text">{textPreview}</pre>
+              </>
+            ) : (
+              <p className="attachment-section__preview-copy">
+                {selectedAttachment.previewPlaceholder}
+              </p>
+            )}
           </div>
         </div>
       ) : null}
     </section>
   );
+}
+
+function getTextPreviewContent(text: string) {
+  if (text.length === 0) {
+    return "文本文件为空。";
+  }
+
+  if (text.length <= TEXT_PREVIEW_LIMIT) {
+    return text;
+  }
+
+  return `${text.slice(0, TEXT_PREVIEW_LIMIT)}...`;
+}
+
+async function readAttachmentText(file: File) {
+  if (typeof file.text === "function") {
+    return file.text();
+  }
+
+  if (typeof FileReader === "function") {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.addEventListener("load", () => {
+        resolve(typeof reader.result === "string" ? reader.result : "");
+      });
+      reader.addEventListener("error", () => {
+        reject(reader.error);
+      });
+      reader.readAsText(file);
+    });
+  }
+
+  if (typeof Response === "function") {
+    return new Response(file).text();
+  }
+
+  return Promise.reject(new Error("无法读取文本附件。"));
 }
