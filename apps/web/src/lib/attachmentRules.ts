@@ -60,6 +60,7 @@ export interface SelectedAttachment {
   name: string;
   message: string;
   previewLabel: string;
+  previewPlaceholder: string;
   previewStrategy: AttachmentPreviewStrategy;
 }
 
@@ -110,6 +111,21 @@ function getAttachmentPreviewLabel(strategy: AttachmentPreviewStrategy) {
   }
 }
 
+function getAttachmentPreviewPlaceholder(strategy: AttachmentPreviewStrategy) {
+  switch (strategy) {
+    case "image":
+      return "图片预览将在附件上传接入后显示。";
+    case "pdf":
+      return "PDF 预览将在附件上传接入后显示。";
+    case "text":
+      return "文本预览将在文件读取接入后显示。";
+    case "office":
+      return "Office 在线查看将在链接生成后启用。";
+    case "download":
+      return "该类型暂不提供页内预览，请等待下载通道接入。";
+  }
+}
+
 export function createSelectedAttachment(file: File): SelectedAttachment {
   const extension = getAttachmentExtensionFromFile(file);
   const previewStrategy = getAttachmentPreviewStrategy(file);
@@ -120,6 +136,7 @@ export function createSelectedAttachment(file: File): SelectedAttachment {
       ? "附件上传暂未接入当前通道"
       : "暂不支持该附件类型",
     previewLabel: getAttachmentPreviewLabel(previewStrategy),
+    previewPlaceholder: getAttachmentPreviewPlaceholder(previewStrategy),
     previewStrategy
   };
 }

@@ -20,6 +20,7 @@ describe("attachmentRules", () => {
       name: "粘贴图片.png",
       message: "附件上传暂未接入当前通道",
       previewLabel: "图片预览",
+      previewPlaceholder: "图片预览将在附件上传接入后显示。",
       previewStrategy: "image"
     });
   });
@@ -33,6 +34,7 @@ describe("attachmentRules", () => {
       name: "归档包.zip",
       message: "暂不支持该附件类型",
       previewLabel: "下载",
+      previewPlaceholder: "该类型暂不提供页内预览，请等待下载通道接入。",
       previewStrategy: "download"
     });
   });

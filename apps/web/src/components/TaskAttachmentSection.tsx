@@ -3,7 +3,6 @@ import { type DragEvent, useEffect, useState } from "react";
 import {
   ATTACHMENT_ACCEPT_VALUE,
   createSelectedAttachment,
-  type AttachmentPreviewStrategy,
   type SelectedAttachment
 } from "../lib/attachmentRules";
 
@@ -18,21 +17,6 @@ function isEditableEventTarget(target: EventTarget | null) {
     target instanceof HTMLSelectElement ||
     (target instanceof HTMLElement && target.isContentEditable)
   );
-}
-
-function getAttachmentPreviewPlaceholder(strategy: AttachmentPreviewStrategy) {
-  switch (strategy) {
-    case "image":
-      return "图片预览将在附件上传接入后显示。";
-    case "pdf":
-      return "PDF 预览将在附件上传接入后显示。";
-    case "text":
-      return "文本预览将在文件读取接入后显示。";
-    case "office":
-      return "Office 在线查看将在链接生成后启用。";
-    case "download":
-      return "该类型暂不提供页内预览，请等待下载通道接入。";
-  }
 }
 
 export function TaskAttachmentSection({
@@ -149,7 +133,7 @@ export function TaskAttachmentSection({
           </p>
           <div className="attachment-section__preview">
             <p className="attachment-section__preview-copy">
-              {getAttachmentPreviewPlaceholder(selectedAttachment.previewStrategy)}
+              {selectedAttachment.previewPlaceholder}
             </p>
           </div>
         </div>
