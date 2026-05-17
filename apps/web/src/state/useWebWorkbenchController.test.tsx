@@ -9,12 +9,14 @@ const {
   fetchWorkspaceSnapshotMock,
   pushTaskUpsertMock,
   pushTaskDeleteMock,
-  fetchAssignmentTargetsMock
+  fetchAssignmentTargetsMock,
+  fetchWorkspaceRoleMock
 } = vi.hoisted(() => ({
   fetchWorkspaceSnapshotMock: vi.fn(),
   pushTaskUpsertMock: vi.fn(),
   pushTaskDeleteMock: vi.fn(),
-  fetchAssignmentTargetsMock: vi.fn()
+  fetchAssignmentTargetsMock: vi.fn(),
+  fetchWorkspaceRoleMock: vi.fn()
 }));
 
 vi.mock("../lib/cloudApi", () => ({
@@ -25,6 +27,10 @@ vi.mock("../lib/cloudApi", () => ({
 
 vi.mock("../lib/assignmentDirectoryClient", () => ({
   fetchAssignmentTargets: fetchAssignmentTargetsMock
+}));
+
+vi.mock("../lib/workspaceRoleClient", () => ({
+  fetchWorkspaceRole: fetchWorkspaceRoleMock
 }));
 
 function createSnapshotTask() {
@@ -75,6 +81,9 @@ function ControllerHarness() {
       <span>{controller.isAssignmentMutating ? "assignment-busy" : "assignment-idle"}</span>
       <span>{controller.syncStatus}</span>
       <span>{controller.syncMessage}</span>
+      <span>{controller.workspaceRoleState}</span>
+      <span>{controller.currentWorkspaceRole ?? "no-workspace-role"}</span>
+      <span>{controller.canManageWorkspace ? "can-manage-workspace" : "cannot-manage-workspace"}</span>
       <span>{controller.currentAssignmentTarget?.id ?? "no-current-target"}</span>
       <span>{controller.selectedTaskId ?? "no-selected-task"}</span>
       <span>{controller.selectedTask?.title ?? "no-selected-task-title"}</span>
@@ -180,6 +189,7 @@ describe("useWebWorkbenchController", () => {
     pushTaskUpsertMock.mockReset();
     pushTaskDeleteMock.mockReset();
     fetchAssignmentTargetsMock.mockReset();
+    fetchWorkspaceRoleMock.mockReset();
 
     fetchWorkspaceSnapshotMock.mockResolvedValue({
       workspaceId: "ws-web",
@@ -187,6 +197,10 @@ describe("useWebWorkbenchController", () => {
       tasks: [createSnapshotTask()]
     });
     fetchAssignmentTargetsMock.mockResolvedValue([createCurrentTarget()]);
+    fetchWorkspaceRoleMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      role: "admin"
+    });
     pushTaskUpsertMock.mockResolvedValue({
       workspaceId: "ws-web",
       accepted: ["task-1"],
@@ -214,6 +228,31 @@ describe("useWebWorkbenchController", () => {
     expect(fetchAssignmentTargetsMock).toHaveBeenCalledWith(undefined, "ws-web");
     expect(screen.getByText("user-current-7:当前账号")).toBeInTheDocument();
     expect(screen.getByText("user-current-7")).toBeInTheDocument();
+  });
+
+  it("loads workspace role awareness on boot", async () => {
+    render(<ControllerHarness />);
+
+    await waitFor(() => {
+      expect(screen.getByText("role-ready")).toBeInTheDocument();
+    });
+
+    expect(fetchWorkspaceRoleMock).toHaveBeenCalledWith(undefined, "ws-web");
+    expect(screen.getByText("admin")).toBeInTheDocument();
+    expect(screen.getByText("can-manage-workspace")).toBeInTheDocument();
+  });
+
+  it("keeps management disabled when workspace role cannot be loaded", async () => {
+    fetchWorkspaceRoleMock.mockRejectedValue(new Error("role offline"));
+
+    render(<ControllerHarness />);
+
+    await waitFor(() => {
+      expect(screen.getByText("role-error")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("no-workspace-role")).toBeInTheDocument();
+    expect(screen.getByText("cannot-manage-workspace")).toBeInTheDocument();
   });
 
   it("rolls back optimistic self assignment when the Cloud upsert fails", async () => {

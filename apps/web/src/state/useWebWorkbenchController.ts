@@ -1,8 +1,15 @@
-import type { AssignmentTarget, TaskPriority, TaskRecord, TaskStatus } from "@tasklist/core";
+import type {
+  AssignmentTarget,
+  TaskPriority,
+  TaskRecord,
+  TaskStatus,
+  WorkspaceRole
+} from "@tasklist/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchWorkspaceSnapshot, pushTaskDelete, pushTaskUpsert } from "../lib/cloudApi";
 import { fetchAssignmentTargets } from "../lib/assignmentDirectoryClient";
+import { fetchWorkspaceRole } from "../lib/workspaceRoleClient";
 import {
   loadWorkbenchPrefs,
   saveWorkbenchPrefs
@@ -25,6 +32,7 @@ export interface VersionOption {
 
 export type SyncStatus = "syncing" | "synced" | "error";
 export type AssignmentState = "loading" | "ready" | "error";
+export type WorkspaceRoleState = "role-loading" | "role-ready" | "role-error";
 export type EditableTaskDetails = Partial<{
   title: string;
   priority: TaskPriority;
@@ -165,6 +173,9 @@ export function useWebWorkbenchController() {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [assignmentTargets, setAssignmentTargets] = useState<AssignmentTarget[]>([]);
   const [assignmentState, setAssignmentState] = useState<AssignmentState>("loading");
+  const [currentWorkspaceRole, setCurrentWorkspaceRole] = useState<WorkspaceRole | null>(null);
+  const [workspaceRoleState, setWorkspaceRoleState] =
+    useState<WorkspaceRoleState>("role-loading");
   const [assignmentMessageState, setAssignmentMessageState] = useState<{
     taskId: string;
     message: string;
@@ -270,7 +281,29 @@ export function useWebWorkbenchController() {
       }
     }
 
-    void Promise.all([loadSnapshot(), loadAssignmentDirectoryOnBoot()]);
+    async function loadWorkspaceRole() {
+      setWorkspaceRoleState("role-loading");
+
+      try {
+        const response = await fetchWorkspaceRole(undefined, DEFAULT_WORKSPACE_ID);
+
+        if (cancelled) {
+          return;
+        }
+
+        setCurrentWorkspaceRole(response.role);
+        setWorkspaceRoleState("role-ready");
+      } catch {
+        if (cancelled) {
+          return;
+        }
+
+        setCurrentWorkspaceRole(null);
+        setWorkspaceRoleState("role-error");
+      }
+    }
+
+    void Promise.all([loadSnapshot(), loadAssignmentDirectoryOnBoot(), loadWorkspaceRole()]);
 
     return () => {
       cancelled = true;
@@ -741,6 +774,9 @@ export function useWebWorkbenchController() {
 
   return {
     workspaceId: DEFAULT_WORKSPACE_ID,
+    currentWorkspaceRole,
+    workspaceRoleState,
+    canManageWorkspace: currentWorkspaceRole === "admin",
     currentAssigneeId: currentAssigneeIdForFilters,
     tasks: filteredTasks,
     assignmentTargets,
