@@ -10,12 +10,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WebWorkbench } from "./WebWorkbench";
 
-const { fetchWorkspaceRoleMock } = vi.hoisted(() => ({
-  fetchWorkspaceRoleMock: vi.fn()
+const {
+  fetchWorkspaceRoleMock,
+  fetchWorkspacesMock,
+  fetchWorkspaceVersionsMock
+} = vi.hoisted(() => ({
+  fetchWorkspaceRoleMock: vi.fn(),
+  fetchWorkspacesMock: vi.fn(),
+  fetchWorkspaceVersionsMock: vi.fn()
 }));
 
 vi.mock("../lib/workspaceRoleClient", () => ({
   fetchWorkspaceRole: fetchWorkspaceRoleMock
+}));
+
+vi.mock("../lib/workspaceAdminClient", () => ({
+  archiveWorkspaceVersion: vi.fn(),
+  createWorkspace: vi.fn(),
+  createWorkspaceVersion: vi.fn(),
+  fetchWorkspaceVersions: fetchWorkspaceVersionsMock,
+  fetchWorkspaces: fetchWorkspacesMock,
+  renameWorkspace: vi.fn(),
+  renameWorkspaceVersion: vi.fn()
 }));
 
 function createDeferredResponse<T>() {
@@ -76,6 +92,17 @@ describe("WebWorkbench interactions", () => {
       workspaceId: "ws-web",
       role: "admin"
     });
+    fetchWorkspacesMock.mockResolvedValue([
+      {
+        id: "ws-web",
+        name: "浏览器工作区",
+        createdByName: "Alex",
+        adminSecretHash: null,
+        createdAt: "2026-05-14T08:00:00.000Z",
+        updatedAt: "2026-05-14T08:00:00.000Z"
+      }
+    ]);
+    fetchWorkspaceVersionsMock.mockResolvedValue([]);
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -84,6 +111,8 @@ describe("WebWorkbench interactions", () => {
     vi.unstubAllGlobals();
     fetchMock.mockReset();
     fetchWorkspaceRoleMock.mockReset();
+    fetchWorkspacesMock.mockReset();
+    fetchWorkspaceVersionsMock.mockReset();
     localStorage.clear();
   });
 

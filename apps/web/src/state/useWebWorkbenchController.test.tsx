@@ -10,13 +10,27 @@ const {
   pushTaskUpsertMock,
   pushTaskDeleteMock,
   fetchAssignmentTargetsMock,
-  fetchWorkspaceRoleMock
+  fetchWorkspaceRoleMock,
+  fetchWorkspacesMock,
+  fetchWorkspaceVersionsMock,
+  createWorkspaceMock,
+  renameWorkspaceMock,
+  createWorkspaceVersionMock,
+  renameWorkspaceVersionMock,
+  archiveWorkspaceVersionMock
 } = vi.hoisted(() => ({
   fetchWorkspaceSnapshotMock: vi.fn(),
   pushTaskUpsertMock: vi.fn(),
   pushTaskDeleteMock: vi.fn(),
   fetchAssignmentTargetsMock: vi.fn(),
-  fetchWorkspaceRoleMock: vi.fn()
+  fetchWorkspaceRoleMock: vi.fn(),
+  fetchWorkspacesMock: vi.fn(),
+  fetchWorkspaceVersionsMock: vi.fn(),
+  createWorkspaceMock: vi.fn(),
+  renameWorkspaceMock: vi.fn(),
+  createWorkspaceVersionMock: vi.fn(),
+  renameWorkspaceVersionMock: vi.fn(),
+  archiveWorkspaceVersionMock: vi.fn()
 }));
 
 vi.mock("../lib/cloudApi", () => ({
@@ -31,6 +45,16 @@ vi.mock("../lib/assignmentDirectoryClient", () => ({
 
 vi.mock("../lib/workspaceRoleClient", () => ({
   fetchWorkspaceRole: fetchWorkspaceRoleMock
+}));
+
+vi.mock("../lib/workspaceAdminClient", () => ({
+  archiveWorkspaceVersion: archiveWorkspaceVersionMock,
+  createWorkspace: createWorkspaceMock,
+  createWorkspaceVersion: createWorkspaceVersionMock,
+  fetchWorkspaceVersions: fetchWorkspaceVersionsMock,
+  fetchWorkspaces: fetchWorkspacesMock,
+  renameWorkspace: renameWorkspaceMock,
+  renameWorkspaceVersion: renameWorkspaceVersionMock
 }));
 
 function createSnapshotTask() {
@@ -68,6 +92,21 @@ function createCurrentTarget(overrides?: Partial<AssignmentTarget>): AssignmentT
   };
 }
 
+function createWorkspaceSummary(overrides?: {
+  createdByName?: string;
+  id?: string;
+  name?: string;
+}) {
+  return {
+    id: overrides?.id ?? "ws-web",
+    name: overrides?.name ?? "浏览器工作区",
+    createdByName: overrides?.createdByName ?? "Alex",
+    adminSecretHash: null,
+    createdAt: "2026-05-14T08:00:00.000Z",
+    updatedAt: "2026-05-14T08:00:00.000Z"
+  };
+}
+
 function ControllerHarness() {
   const controller = useWebWorkbenchController();
   const [lastRefreshResult, setLastRefreshResult] = useState("no-refresh-result");
@@ -84,6 +123,8 @@ function ControllerHarness() {
       <span>{controller.workspaceRoleState}</span>
       <span>{controller.currentWorkspaceRole ?? "no-workspace-role"}</span>
       <span>{controller.canManageWorkspace ? "can-manage-workspace" : "cannot-manage-workspace"}</span>
+      <span>{controller.currentWorkspace?.name ?? "no-current-workspace"}</span>
+      <span>{controller.currentMemberName ?? "no-current-member-name"}</span>
       <span>{controller.currentAssignmentTarget?.id ?? "no-current-target"}</span>
       <span>{controller.selectedTaskId ?? "no-selected-task"}</span>
       <span>{controller.selectedTask?.title ?? "no-selected-task-title"}</span>
@@ -144,6 +185,26 @@ function ControllerHarness() {
       <button onClick={() => void controller.assignToCurrentUser("task-1")}>AssignSelf</button>
       <button
         onClick={() =>
+          void controller.enterWorkspace({
+            memberName: "Mina",
+            workspaceId: "ws-desktop"
+          })
+        }
+      >
+        EnterDesktopWorkspace
+      </button>
+      <button
+        onClick={() =>
+          void controller.createWorkspace({
+            createdByName: "晴子",
+            name: "移动端筹备"
+          })
+        }
+      >
+        CreateWorkspace
+      </button>
+      <button
+        onClick={() =>
           void controller.assignTask("task-1", {
             id: "user-2",
             workspaceId: "ws-web",
@@ -202,6 +263,13 @@ describe("useWebWorkbenchController", () => {
     pushTaskDeleteMock.mockReset();
     fetchAssignmentTargetsMock.mockReset();
     fetchWorkspaceRoleMock.mockReset();
+    fetchWorkspacesMock.mockReset();
+    fetchWorkspaceVersionsMock.mockReset();
+    createWorkspaceMock.mockReset();
+    renameWorkspaceMock.mockReset();
+    createWorkspaceVersionMock.mockReset();
+    renameWorkspaceVersionMock.mockReset();
+    archiveWorkspaceVersionMock.mockReset();
 
     fetchWorkspaceSnapshotMock.mockResolvedValue({
       workspaceId: "ws-web",
@@ -213,6 +281,15 @@ describe("useWebWorkbenchController", () => {
       workspaceId: "ws-web",
       role: "admin"
     });
+    fetchWorkspacesMock.mockResolvedValue([createWorkspaceSummary()]);
+    fetchWorkspaceVersionsMock.mockResolvedValue([]);
+    createWorkspaceMock.mockResolvedValue(
+      createWorkspaceSummary({
+        id: "ws-mobile",
+        name: "移动端筹备",
+        createdByName: "晴子"
+      })
+    );
     pushTaskUpsertMock.mockResolvedValue({
       workspaceId: "ws-web",
       accepted: ["task-1"],
@@ -265,6 +342,95 @@ describe("useWebWorkbenchController", () => {
 
     expect(screen.getByText("no-workspace-role")).toBeInTheDocument();
     expect(screen.getByText("cannot-manage-workspace")).toBeInTheDocument();
+  });
+
+  it("loads local workspace identity and marks the creator browser as admin", async () => {
+    localStorage.setItem(
+      "tasklist.web.workspaceIdentity",
+      JSON.stringify({
+        currentWorkspaceId: "ws-web",
+        currentMemberName: "Alex",
+        adminWorkspaceIds: ["ws-web"]
+      })
+    );
+
+    render(<ControllerHarness />);
+
+    await waitFor(() => {
+      expect(screen.getByText("浏览器工作区")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Alex")).toBeInTheDocument();
+    expect(screen.getByText("can-manage-workspace")).toBeInTheDocument();
+  });
+
+  it("does not grant admin access to a same-name member without local admin proof", async () => {
+    localStorage.setItem(
+      "tasklist.web.workspaceIdentity",
+      JSON.stringify({
+        currentWorkspaceId: "ws-web",
+        currentMemberName: "Alex",
+        adminWorkspaceIds: []
+      })
+    );
+
+    render(<ControllerHarness />);
+
+    await waitFor(() => {
+      expect(screen.getByText("浏览器工作区")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Alex")).toBeInTheDocument();
+    expect(screen.getByText("cannot-manage-workspace")).toBeInTheDocument();
+  });
+
+  it("enters a selected workspace with a local member name", async () => {
+    fetchWorkspacesMock.mockResolvedValue([
+      createWorkspaceSummary(),
+      createWorkspaceSummary({
+        id: "ws-desktop",
+        name: "桌面工作区",
+        createdByName: "Mina"
+      })
+    ]);
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "EnterDesktopWorkspace" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("桌面工作区")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Mina")).toBeInTheDocument();
+    expect(fetchWorkspaceSnapshotMock).toHaveBeenCalledWith(undefined, "ws-desktop");
+    expect(fetchAssignmentTargetsMock).toHaveBeenCalledWith(undefined, "ws-desktop");
+  });
+
+  it("creates a workspace and stores local admin proof", async () => {
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "CreateWorkspace" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("移动端筹备")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("晴子")).toBeInTheDocument();
+    expect(screen.getByText("can-manage-workspace")).toBeInTheDocument();
+    expect(createWorkspaceMock).toHaveBeenCalledWith(undefined, {
+      createdByName: "晴子",
+      name: "移动端筹备"
+    });
+    expect(JSON.parse(localStorage.getItem("tasklist.web.workspaceIdentity") ?? "{}")).toEqual({
+      currentWorkspaceId: "ws-mobile",
+      currentMemberName: "晴子",
+      adminWorkspaceIds: ["ws-mobile"]
+    });
   });
 
   it("rolls back optimistic self assignment when the Cloud upsert fails", async () => {

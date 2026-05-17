@@ -3,6 +3,8 @@ import type {
   TaskPriority,
   TaskRecord,
   TaskStatus,
+  WorkspaceSummary,
+  WorkspaceVersion,
   WorkspaceRole
 } from "@tasklist/core";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,6 +12,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchWorkspaceSnapshot, pushTaskDelete, pushTaskUpsert } from "../lib/cloudApi";
 import { fetchAssignmentTargets } from "../lib/assignmentDirectoryClient";
 import { fetchWorkspaceRole } from "../lib/workspaceRoleClient";
+import {
+  createWorkspace as createCloudWorkspace,
+  fetchWorkspaceVersions,
+  fetchWorkspaces
+} from "../lib/workspaceAdminClient";
+import {
+  addAdminWorkspaceId,
+  loadWorkspaceIdentity,
+  saveWorkspaceIdentity
+} from "../lib/workspaceIdentity";
 import {
   loadWorkbenchPrefs,
   saveWorkbenchPrefs
@@ -170,8 +182,20 @@ function getVisibleTasks(input: {
 }
 
 export function useWebWorkbenchController() {
-  const initialPrefs = loadWorkbenchPrefs(DEFAULT_WORKSPACE_ID);
+  const initialIdentity = loadWorkspaceIdentity();
+  const initialWorkspaceId =
+    initialIdentity.currentWorkspaceId ?? DEFAULT_WORKSPACE_ID;
+  const initialPrefs = loadWorkbenchPrefs(initialWorkspaceId);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
+  const [workspaceVersions, setWorkspaceVersions] = useState<WorkspaceVersion[]>([]);
+  const [currentWorkspaceId, setCurrentWorkspaceId] = useState(initialWorkspaceId);
+  const [currentMemberName, setCurrentMemberName] = useState<string | null>(
+    initialIdentity.currentMemberName
+  );
+  const [adminWorkspaceIds, setAdminWorkspaceIds] = useState<string[]>(
+    initialIdentity.adminWorkspaceIds
+  );
   const [assignmentTargets, setAssignmentTargets] = useState<AssignmentTarget[]>([]);
   const [assignmentState, setAssignmentState] = useState<AssignmentState>("loading");
   const [currentWorkspaceRole, setCurrentWorkspaceRole] = useState<WorkspaceRole | null>(null);
@@ -204,15 +228,29 @@ export function useWebWorkbenchController() {
   );
   const currentAssigneeIdForFilters =
     currentAssignmentTarget?.id ?? DEFAULT_ASSIGNEE_ID;
+  const currentWorkspace = useMemo(
+    () => workspaces.find((workspace) => workspace.id === currentWorkspaceId) ?? null,
+    [currentWorkspaceId, workspaces]
+  );
+  const hasLocalIdentity = currentMemberName !== null;
+  const hasLocalAdminProof =
+    currentWorkspace !== null &&
+    currentMemberName === currentWorkspace.createdByName &&
+    adminWorkspaceIds.includes(currentWorkspace.id);
+  const canManageWorkspace = hasLocalIdentity
+    ? hasLocalAdminProof
+    : currentWorkspaceRole === "admin";
 
   async function loadAssignmentDirectory(options?: {
     preserveTargetsOnError?: boolean;
+    workspaceId?: string;
   }): Promise<boolean> {
+    const workspaceId = options?.workspaceId ?? currentWorkspaceId;
     setAssignmentState("loading");
     setAssignmentMessageState(null);
 
     try {
-      const fetchedTargets = await fetchAssignmentTargets(undefined, DEFAULT_WORKSPACE_ID);
+      const fetchedTargets = await fetchAssignmentTargets(undefined, workspaceId);
       const targets = Array.isArray(fetchedTargets) ? fetchedTargets : [];
 
       setAssignmentTargets(targets);
@@ -229,12 +267,12 @@ export function useWebWorkbenchController() {
   }
 
   useEffect(() => {
-    saveWorkbenchPrefs(DEFAULT_WORKSPACE_ID, {
+    saveWorkbenchPrefs(currentWorkspaceId, {
       onlyMine,
       search,
       versionId
     });
-  }, [onlyMine, search, versionId]);
+  }, [currentWorkspaceId, onlyMine, search, versionId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -244,7 +282,7 @@ export function useWebWorkbenchController() {
       setSyncMessage("正在加载工作区快照");
 
       try {
-        const snapshot = await fetchWorkspaceSnapshot(undefined, DEFAULT_WORKSPACE_ID);
+        const snapshot = await fetchWorkspaceSnapshot(undefined, currentWorkspaceId);
 
         if (cancelled) {
           return;
@@ -270,7 +308,8 @@ export function useWebWorkbenchController() {
 
     async function loadAssignmentDirectoryOnBoot() {
       const loaded = await loadAssignmentDirectory({
-        preserveTargetsOnError: false
+        preserveTargetsOnError: false,
+        workspaceId: currentWorkspaceId
       });
 
       if (cancelled) {
@@ -286,7 +325,7 @@ export function useWebWorkbenchController() {
       setWorkspaceRoleState("role-loading");
 
       try {
-        const response = await fetchWorkspaceRole(undefined, DEFAULT_WORKSPACE_ID);
+        const response = await fetchWorkspaceRole(undefined, currentWorkspaceId);
 
         if (cancelled) {
           return;
@@ -304,12 +343,40 @@ export function useWebWorkbenchController() {
       }
     }
 
-    void Promise.all([loadSnapshot(), loadAssignmentDirectoryOnBoot(), loadWorkspaceRole()]);
+    async function loadWorkspaceAdminState() {
+      try {
+        const [nextWorkspaces, nextVersions] = await Promise.all([
+          fetchWorkspaces(undefined),
+          fetchWorkspaceVersions(undefined, currentWorkspaceId)
+        ]);
+
+        if (cancelled) {
+          return;
+        }
+
+        setWorkspaces(nextWorkspaces);
+        setWorkspaceVersions(nextVersions);
+      } catch {
+        if (cancelled) {
+          return;
+        }
+
+        setWorkspaces([]);
+        setWorkspaceVersions([]);
+      }
+    }
+
+    void Promise.all([
+      loadSnapshot(),
+      loadAssignmentDirectoryOnBoot(),
+      loadWorkspaceRole(),
+      loadWorkspaceAdminState()
+    ]);
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentWorkspaceId]);
 
   const browserFilteredTasks = useMemo(
     () =>
@@ -396,7 +463,7 @@ export function useWebWorkbenchController() {
       tasks.reduce((lowest, task) => Math.min(lowest, task.sortIndex), 0) - 10;
     const draftTask = buildDraftTask(
       normalizedTitle,
-      DEFAULT_WORKSPACE_ID,
+      currentWorkspaceId,
       DEFAULT_ASSIGNEE_ID,
       nextSortIndex,
       versionId,
@@ -412,7 +479,7 @@ export function useWebWorkbenchController() {
     try {
       await pushTaskUpsert(
         undefined,
-        DEFAULT_WORKSPACE_ID,
+        currentWorkspaceId,
         draftTask
       );
 
@@ -430,6 +497,80 @@ export function useWebWorkbenchController() {
     return loadAssignmentDirectory({
       preserveTargetsOnError: true
     });
+  }
+
+  async function enterWorkspace(input: {
+    memberName: string;
+    workspaceId: string;
+  }) {
+    const memberName = input.memberName.trim();
+
+    if (!memberName) {
+      return false;
+    }
+
+    const nextPrefs = loadWorkbenchPrefs(input.workspaceId);
+    saveWorkspaceIdentity({
+      adminWorkspaceIds,
+      currentMemberName: memberName,
+      currentWorkspaceId: input.workspaceId
+    });
+    setCurrentMemberName(memberName);
+    setCurrentWorkspaceId(input.workspaceId);
+    setOnlyMine(nextPrefs.onlyMine);
+    setSearch(nextPrefs.search);
+    setVersionId(nextPrefs.versionId);
+    setQuickFilter("all");
+    selectionPolicyRef.current = "prefer-visible";
+
+    return true;
+  }
+
+  async function createWorkspace(input: {
+    createdByName: string;
+    name: string;
+  }) {
+    const createdByName = input.createdByName.trim();
+    const name = input.name.trim();
+
+    if (!createdByName || !name) {
+      return false;
+    }
+
+    try {
+      const workspace = await createCloudWorkspace(undefined, {
+        createdByName,
+        name
+      });
+      const nextAdminWorkspaceIds = adminWorkspaceIds.includes(workspace.id)
+        ? adminWorkspaceIds
+        : [...adminWorkspaceIds, workspace.id];
+      const nextPrefs = loadWorkbenchPrefs(workspace.id);
+
+      saveWorkspaceIdentity({
+        adminWorkspaceIds: nextAdminWorkspaceIds,
+        currentMemberName: createdByName,
+        currentWorkspaceId: workspace.id
+      });
+      addAdminWorkspaceId(workspace.id);
+      setAdminWorkspaceIds(nextAdminWorkspaceIds);
+      setCurrentMemberName(createdByName);
+      setCurrentWorkspaceId(workspace.id);
+      setWorkspaces((currentWorkspaces) => [
+        ...currentWorkspaces.filter((item) => item.id !== workspace.id),
+        workspace
+      ]);
+      setWorkspaceVersions([]);
+      setOnlyMine(nextPrefs.onlyMine);
+      setSearch(nextPrefs.search);
+      setVersionId(nextPrefs.versionId);
+      setQuickFilter("all");
+      selectionPolicyRef.current = "prefer-visible";
+
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async function updateTaskAssignment(
@@ -497,7 +638,7 @@ export function useWebWorkbenchController() {
     setTaskDetailsMessageState(null);
 
     try {
-      await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
+      await pushTaskUpsert(undefined, currentWorkspaceId, updatedTask);
       setAssignmentPendingTaskId(null);
       taskMutationLockRef.current = null;
       setSyncStatus("synced");
@@ -633,7 +774,7 @@ export function useWebWorkbenchController() {
     setTaskDetailsMessageState(null);
 
     try {
-      await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
+      await pushTaskUpsert(undefined, currentWorkspaceId, updatedTask);
       setTaskDetailsPendingTaskId(null);
       taskMutationLockRef.current = null;
       setSyncStatus("synced");
@@ -703,7 +844,7 @@ export function useWebWorkbenchController() {
     setTaskDetailsMessageState(null);
 
     try {
-      await pushTaskUpsert(undefined, DEFAULT_WORKSPACE_ID, updatedTask);
+      await pushTaskUpsert(undefined, currentWorkspaceId, updatedTask);
       setTaskDetailsPendingTaskId(null);
       taskMutationLockRef.current = null;
       setSyncStatus("synced");
@@ -763,7 +904,7 @@ export function useWebWorkbenchController() {
     setTaskDetailsMessageState(null);
 
     try {
-      await pushTaskDelete(undefined, DEFAULT_WORKSPACE_ID, taskId);
+      await pushTaskDelete(undefined, currentWorkspaceId, taskId);
       setTaskDetailsPendingTaskId(null);
       taskMutationLockRef.current = null;
       setSyncStatus("synced");
@@ -785,10 +926,14 @@ export function useWebWorkbenchController() {
   }
 
   return {
-    workspaceId: DEFAULT_WORKSPACE_ID,
+    workspaceId: currentWorkspaceId,
+    workspaces,
+    workspaceVersions,
+    currentWorkspace,
+    currentMemberName,
     currentWorkspaceRole,
     workspaceRoleState,
-    canManageWorkspace: currentWorkspaceRole === "admin",
+    canManageWorkspace,
     currentAssigneeId: currentAssigneeIdForFilters,
     tasks: filteredTasks,
     assignmentTargets,
@@ -814,6 +959,8 @@ export function useWebWorkbenchController() {
     syncStatus,
     syncMessage,
     refreshAssignmentDirectory,
+    enterWorkspace,
+    createWorkspace,
     assignToCurrentUser,
     assignTask,
     clearTaskAssignee,
