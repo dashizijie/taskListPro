@@ -4,6 +4,7 @@
   "packageManager": "pnpm@10.20.0",
   "scripts": {
     "dev:cloud": "corepack pnpm --parallel --filter @tasklist/core --filter @tasklist/sync --filter @tasklist/cloud dev",
+    "dev:web": "VITE_CLOUD_BASE_URL=http://localhost:3000 corepack pnpm --filter @tasklist/web dev",
     "dev:desktop": "corepack pnpm --filter @tasklist/desktop tauri dev",
     "build:cloud": "corepack pnpm --filter @tasklist/cloud... build",
     "build:desktop": "corepack pnpm --filter @tasklist/desktop tauri build --debug --no-bundle",
