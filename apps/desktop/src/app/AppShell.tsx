@@ -87,10 +87,6 @@ export function AppShell() {
         return;
       }
 
-      if (drawerOpen) {
-        return;
-      }
-
       const target = event.target;
       const isInputTarget =
         target instanceof HTMLInputElement ||
@@ -98,6 +94,13 @@ export function AppShell() {
         (target instanceof HTMLElement && target.isContentEditable);
 
       if (isInputTarget) {
+        return;
+      }
+
+      const dialogOpen =
+        drawerOpen || document.querySelector('[role="dialog"]') !== null;
+
+      if (dialogOpen) {
         return;
       }
 

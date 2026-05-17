@@ -62,10 +62,12 @@ export function TaskRow({
         onClick={(event) => event.stopPropagation()}
         onChange={(event) => onTitleChange(task.id, event.target.value)}
       />
-      <span className="task-row__status">{statusLabels[task.status]}</span>
-      <span className="task-row__assignee">{formatAssigneeName(task.assigneeName)}</span>
-      <span className="task-row__attachments">{task.attachmentCount}</span>
-      <span className="task-row__version">{task.versionName ?? "无版本"}</span>
+      <div className="task-row__meta" aria-label={`任务信息 ${task.id}`}>
+        <span className="task-row__status">{statusLabels[task.status]}</span>
+        <span className="task-row__assignee">{formatAssigneeName(task.assigneeName)}</span>
+        <span className="task-row__version">{task.versionName ?? "无版本"}</span>
+        <span className="task-row__attachments">{task.attachmentCount} 个附件</span>
+      </div>
       {task.hasAlert ? <span className="task-row__alert">!</span> : null}
       {isSelected ? (
         <TaskActionStrip

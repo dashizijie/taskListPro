@@ -168,6 +168,55 @@ describe("TaskList", () => {
     expect(within(selectedRow as HTMLElement).getByText("Mina")).toBeInTheDocument();
   });
 
+  it("renders compact metadata in the selected small-window row", () => {
+    render(
+      <TaskList
+        selectedTaskId="task-1"
+        tasks={[...tasks]}
+        onOpenDrawer={() => {}}
+        onSelect={() => {}}
+        onTitleChange={() => {}}
+        assignmentTargets={assignmentTargets}
+        assignmentDirectoryState="idle"
+        onAssignTask={() => {}}
+        onClearTaskAssignee={() => {}}
+      />
+    );
+
+    const selectedRow = screen
+      .getByDisplayValue("交付高密度工作台外壳")
+      .closest("article");
+
+    expect(selectedRow).not.toBeNull();
+    expect(within(selectedRow as HTMLElement).getByText("进行中")).toBeInTheDocument();
+    expect(within(selectedRow as HTMLElement).getByText("当前账号")).toBeInTheDocument();
+    expect(within(selectedRow as HTMLElement).getByText("v1.0")).toBeInTheDocument();
+    expect(within(selectedRow as HTMLElement).getByText("2 个附件")).toBeInTheDocument();
+  });
+
+  it("does not trigger row selection when compact actions are clicked", () => {
+    const handleSelect = vi.fn();
+
+    render(
+      <TaskList
+        selectedTaskId="task-1"
+        tasks={[...tasks]}
+        onOpenDrawer={() => {}}
+        onSelect={handleSelect}
+        onTitleChange={() => {}}
+        assignmentTargets={assignmentTargets}
+        assignmentDirectoryState="idle"
+        onAssignTask={() => {}}
+        onClearTaskAssignee={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "置顶任务" }));
+    fireEvent.click(screen.getByRole("button", { name: "更多任务操作" }));
+
+    expect(handleSelect).not.toHaveBeenCalled();
+  });
+
   it("keeps long titles readable in the small-window row layout", () => {
     const longTitle =
       "这是一条很长的桌面端任务标题，用来验证小窗模式下任务行可以换行显示，不会依赖全屏宽度";

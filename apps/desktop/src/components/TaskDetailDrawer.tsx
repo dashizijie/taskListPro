@@ -72,7 +72,7 @@ export function TaskDetailDrawer({
         type="button"
         aria-hidden="true"
         tabIndex={-1}
-        className="task-drawer__backdrop"
+        className="task-drawer-layer__backdrop"
         onClick={onClose}
       />
     </div>

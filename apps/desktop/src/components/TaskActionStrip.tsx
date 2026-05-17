@@ -15,7 +15,14 @@ export function TaskActionStrip({
 }: TaskActionStripProps) {
   return (
     <div className="task-action-strip">
-      <button type="button" aria-label="置顶任务" className="task-action-strip__button">
+      <button
+        type="button"
+        aria-label="置顶任务"
+        className="task-action-strip__button"
+        onClick={(event) => {
+          event.stopPropagation();
+        }}
+      >
         置顶
       </button>
       <div className="task-action-strip__assignment">
@@ -49,6 +56,9 @@ export function TaskActionStrip({
         type="button"
         aria-label="更多任务操作"
         className="task-action-strip__button"
+        onClick={(event) => {
+          event.stopPropagation();
+        }}
       >
         更多
       </button>
