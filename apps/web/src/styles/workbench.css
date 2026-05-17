@@ -579,6 +579,16 @@
   line-height: 1.5;
 }
 
+.attachment-section__preview-image {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: calc(var(--wb-radius-md) - 4px);
+  background:
+    linear-gradient(135deg, rgba(92, 72, 52, 0.08), rgba(255, 252, 248, 0.64));
+}
+
 .attachment-section__preview-label {
   margin: 0 0 6px;
   color: var(--wb-text);

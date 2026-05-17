@@ -44,6 +44,8 @@ function createTarget(overrides?: Partial<AssignmentTarget>): AssignmentTarget {
 describe("TaskDetailPanel assignment surface", () => {
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("renders assignment actions and directory targets when ready", async () => {
@@ -450,6 +452,55 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("已选择：截图.webp")).toBeInTheDocument();
     expect(screen.getByText("预览方式：图片预览")).toBeInTheDocument();
     expect(screen.getByText("图片预览将在附件上传接入后显示。")).toBeInTheDocument();
+  });
+
+  it("shows a local image preview when adding a supported image attachment", async () => {
+    const createObjectURL = vi.fn(() => "blob:local-image-preview");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL,
+      revokeObjectURL
+    });
+
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const attachmentInput = await screen.findByLabelText("添加附件");
+    const file = new File(["image"], "截图.webp", { type: "image/webp" });
+
+    fireEvent.change(attachmentInput, {
+      target: {
+        files: [file]
+      }
+    });
+
+    expect(createObjectURL).toHaveBeenCalledWith(file);
+    expect(screen.getByText("预览方式：图片预览")).toBeInTheDocument();
+    const previewImage = screen.getByRole("img", {
+      name: "附件图片预览：截图.webp"
+    });
+    expect(previewImage).toHaveAttribute("src", "blob:local-image-preview");
+    expect(
+      screen.queryByText("图片预览将在附件上传接入后显示。")
+    ).not.toBeInTheDocument();
   });
 
   it("uses a readable fallback name when pasting an unnamed image file", async () => {

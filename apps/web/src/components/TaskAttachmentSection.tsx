@@ -28,21 +28,36 @@ export function TaskAttachmentSection({
     useState<SelectedAttachment | null>(null);
   const [isDraggingAttachment, setIsDraggingAttachment] = useState(false);
   const [textPreview, setTextPreview] = useState<string | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const previewRequestIdRef = useRef(0);
+  const imagePreviewUrlRef = useRef<string | null>(null);
 
   async function handleAttachmentFile(file: File | null) {
     const previewRequestId = previewRequestIdRef.current + 1;
     previewRequestIdRef.current = previewRequestId;
+    revokeImagePreviewUrl();
 
     if (!file) {
       setSelectedAttachment(null);
       setTextPreview(null);
+      setImagePreviewUrl(null);
       return;
     }
 
     const nextAttachment = createSelectedAttachment(file);
     setSelectedAttachment(nextAttachment);
     setTextPreview(null);
+    setImagePreviewUrl(null);
+
+    if (
+      nextAttachment.previewStrategy === "image" &&
+      typeof URL.createObjectURL === "function"
+    ) {
+      const nextPreviewUrl = URL.createObjectURL(file);
+      imagePreviewUrlRef.current = nextPreviewUrl;
+      setImagePreviewUrl(nextPreviewUrl);
+      return;
+    }
 
     if (nextAttachment.previewStrategy !== "text") {
       return;
@@ -83,6 +98,12 @@ export function TaskAttachmentSection({
 
     return () => {
       window.removeEventListener("paste", handleAttachmentPaste);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeImagePreviewUrl();
     };
   }, []);
 
@@ -165,7 +186,13 @@ export function TaskAttachmentSection({
             预览方式：{selectedAttachment.previewLabel}
           </p>
           <div className="attachment-section__preview">
-            {selectedAttachment.previewStrategy === "text" && textPreview !== null ? (
+            {selectedAttachment.previewStrategy === "image" && imagePreviewUrl ? (
+              <img
+                className="attachment-section__preview-image"
+                src={imagePreviewUrl}
+                alt={`附件图片预览：${selectedAttachment.name}`}
+              />
+            ) : selectedAttachment.previewStrategy === "text" && textPreview !== null ? (
               <>
                 <p className="attachment-section__preview-label">文本预览内容</p>
                 <pre className="attachment-section__preview-text">{textPreview}</pre>
@@ -180,6 +207,18 @@ export function TaskAttachmentSection({
       ) : null}
     </section>
   );
+
+  function revokeImagePreviewUrl() {
+    if (!imagePreviewUrlRef.current) {
+      return;
+    }
+
+    if (typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(imagePreviewUrlRef.current);
+    }
+
+    imagePreviewUrlRef.current = null;
+  }
 }
 
 function getTextPreviewContent(text: string) {
