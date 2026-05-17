@@ -13,9 +13,13 @@ import { fetchWorkspaceSnapshot, pushTaskDelete, pushTaskUpsert } from "../lib/c
 import { fetchAssignmentTargets } from "../lib/assignmentDirectoryClient";
 import { fetchWorkspaceRole } from "../lib/workspaceRoleClient";
 import {
+  archiveWorkspaceVersion as archiveCloudWorkspaceVersion,
   createWorkspace as createCloudWorkspace,
+  createWorkspaceVersion as createCloudWorkspaceVersion,
   fetchWorkspaceVersions,
-  fetchWorkspaces
+  fetchWorkspaces,
+  renameWorkspace as renameCloudWorkspace,
+  renameWorkspaceVersion as renameCloudWorkspaceVersion
 } from "../lib/workspaceAdminClient";
 import {
   addAdminWorkspaceId,
@@ -573,6 +577,91 @@ export function useWebWorkbenchController() {
     }
   }
 
+  async function renameWorkspace(name: string) {
+    const normalizedName = name.trim();
+
+    if (!normalizedName || !canManageWorkspace) {
+      return false;
+    }
+
+    try {
+      const workspace = await renameCloudWorkspace(
+        undefined,
+        currentWorkspaceId,
+        normalizedName
+      );
+      setWorkspaces((currentWorkspaces) =>
+        currentWorkspaces.map((item) => (item.id === workspace.id ? workspace : item))
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function createWorkspaceVersion(name: string) {
+    const normalizedName = name.trim();
+
+    if (!normalizedName || !canManageWorkspace) {
+      return false;
+    }
+
+    try {
+      const version = await createCloudWorkspaceVersion(
+        undefined,
+        currentWorkspaceId,
+        normalizedName
+      );
+      setWorkspaceVersions((currentVersions) => [...currentVersions, version]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function renameWorkspaceVersion(versionId: string, name: string) {
+    const normalizedName = name.trim();
+
+    if (!normalizedName || !canManageWorkspace) {
+      return false;
+    }
+
+    try {
+      const version = await renameCloudWorkspaceVersion(
+        undefined,
+        currentWorkspaceId,
+        versionId,
+        normalizedName
+      );
+      setWorkspaceVersions((currentVersions) =>
+        currentVersions.map((item) => (item.id === version.id ? version : item))
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function archiveWorkspaceVersion(versionId: string) {
+    if (!canManageWorkspace) {
+      return false;
+    }
+
+    try {
+      const version = await archiveCloudWorkspaceVersion(
+        undefined,
+        currentWorkspaceId,
+        versionId
+      );
+      setWorkspaceVersions((currentVersions) =>
+        currentVersions.map((item) => (item.id === version.id ? version : item))
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function updateTaskAssignment(
     taskId: string,
     assignee: { assigneeId: string | null; assigneeName: string | null }
@@ -961,6 +1050,10 @@ export function useWebWorkbenchController() {
     refreshAssignmentDirectory,
     enterWorkspace,
     createWorkspace,
+    renameWorkspace,
+    createWorkspaceVersion,
+    renameWorkspaceVersion,
+    archiveWorkspaceVersion,
     assignToCurrentUser,
     assignTask,
     clearTaskAssignee,

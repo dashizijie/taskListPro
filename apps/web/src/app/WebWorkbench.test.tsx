@@ -318,9 +318,14 @@ describe("WebWorkbench", () => {
     expect(
       within(banner).getByRole("button", { name: "工作区管理" })
     ).toBeEnabled();
+
+    fireEvent.click(within(banner).getByRole("button", { name: "工作区管理" }));
+
+    expect(screen.getByRole("dialog", { name: "工作区" })).toBeInTheDocument();
+    expect(screen.getByLabelText("新增版本名称")).toBeInTheDocument();
   });
 
-  it("disables workspace management for member role", async () => {
+  it("lets member role open the workspace drawer with read-only management", async () => {
     fetchMock
       .mockResolvedValueOnce({
         ok: true,
@@ -343,9 +348,15 @@ describe("WebWorkbench", () => {
       expect(within(banner).getByText("成员")).toBeInTheDocument();
     });
 
+    const workspaceButton = within(banner).getByRole("button", { name: "工作区管理" });
+    expect(workspaceButton).toBeEnabled();
+
+    fireEvent.click(workspaceButton);
+
+    expect(screen.getByRole("dialog", { name: "工作区" })).toBeInTheDocument();
     expect(
-      within(banner).getByRole("button", { name: "工作区管理，需要管理员权限" })
-    ).toBeDisabled();
+      screen.getByText("只有创建该工作区的管理员可以管理工作区和版本。")
+    ).toBeInTheDocument();
   });
 
   it("selects a task and preserves the empty detail rail copy", async () => {

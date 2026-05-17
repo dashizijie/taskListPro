@@ -5,11 +5,13 @@ import { TaskList } from "../components/TaskList";
 import { TaskListHeader } from "../components/TaskListHeader";
 import { WorkbenchSidebar } from "../components/WorkbenchSidebar";
 import { WorkbenchTopbar } from "../components/WorkbenchTopbar";
+import { WorkspaceDrawer } from "../components/WorkspaceDrawer";
 import { useWebWorkbenchController } from "../state/useWebWorkbenchController";
 
 export function WebWorkbench() {
   const controller = useWebWorkbenchController();
   const [pendingTitleEditTaskId, setPendingTitleEditTaskId] = useState<string | null>(null);
+  const [workspaceDrawerOpen, setWorkspaceDrawerOpen] = useState(false);
   const currentUserAssignmentDisabled =
     controller.isTaskMutating ||
     controller.assignmentState === "loading" ||
@@ -94,14 +96,52 @@ export function WebWorkbench() {
     <div className="app-shell">
       <WorkbenchTopbar
         workspaceId={controller.workspaceId}
+        currentWorkspaceName={controller.currentWorkspace?.name ?? null}
+        currentMemberName={controller.currentMemberName}
         syncStatus={controller.syncStatus}
         syncMessage={controller.syncMessage}
         taskCount={controller.taskCount}
         totalTaskCount={controller.totalTaskCount}
         currentWorkspaceRole={controller.currentWorkspaceRole}
         workspaceRoleState={controller.workspaceRoleState}
-        canManageWorkspace={controller.canManageWorkspace}
+        onOpenWorkspaceDrawer={() => setWorkspaceDrawerOpen(true)}
         onRequestTaskComposer={focusTaskComposer}
+      />
+
+      <WorkspaceDrawer
+        open={workspaceDrawerOpen}
+        workspaces={controller.workspaces}
+        workspaceVersions={controller.workspaceVersions}
+        currentWorkspace={controller.currentWorkspace}
+        currentMemberName={controller.currentMemberName}
+        canManageWorkspace={controller.canManageWorkspace}
+        onClose={() => setWorkspaceDrawerOpen(false)}
+        onEnterWorkspace={(input) => {
+          void controller.enterWorkspace(input).then((entered) => {
+            if (entered) {
+              setWorkspaceDrawerOpen(false);
+            }
+          });
+        }}
+        onCreateWorkspace={(input) => {
+          void controller.createWorkspace(input).then((created) => {
+            if (created) {
+              setWorkspaceDrawerOpen(false);
+            }
+          });
+        }}
+        onRenameWorkspace={(name) => {
+          void controller.renameWorkspace(name);
+        }}
+        onCreateVersion={(name) => {
+          void controller.createWorkspaceVersion(name);
+        }}
+        onRenameVersion={(versionId, name) => {
+          void controller.renameWorkspaceVersion(versionId, name);
+        }}
+        onArchiveVersion={(versionId) => {
+          void controller.archiveWorkspaceVersion(versionId);
+        }}
       />
 
       <div className="workbench" aria-label="任务工作区">

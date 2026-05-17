@@ -5,25 +5,29 @@ import type { SyncStatus } from "../state/useWebWorkbenchController";
 
 interface WorkbenchTopbarProps {
   workspaceId: string;
+  currentMemberName: string | null;
+  currentWorkspaceName: string | null;
   syncStatus: SyncStatus;
   syncMessage: string;
   taskCount: number;
   totalTaskCount: number;
   currentWorkspaceRole: WorkspaceRole | null;
   workspaceRoleState: "role-loading" | "role-ready" | "role-error";
-  canManageWorkspace: boolean;
+  onOpenWorkspaceDrawer: () => void;
   onRequestTaskComposer: () => void;
 }
 
 export function WorkbenchTopbar({
   workspaceId,
+  currentMemberName,
+  currentWorkspaceName,
   syncStatus,
   syncMessage,
   taskCount,
   totalTaskCount,
   currentWorkspaceRole,
   workspaceRoleState,
-  canManageWorkspace,
+  onOpenWorkspaceDrawer,
   onRequestTaskComposer
 }: WorkbenchTopbarProps) {
   const roleLabel =
@@ -36,7 +40,10 @@ export function WorkbenchTopbar({
   return (
     <header className="topbar" role="banner" aria-label="浏览器任务工作台">
       <div className="topbar__intro">
-        <div className="topbar__eyebrow">工作区 {workspaceId}</div>
+        <div className="topbar__eyebrow">
+          {currentWorkspaceName ?? `工作区 ${workspaceId}`}
+          {currentMemberName ? ` / ${currentMemberName}` : ""}
+        </div>
         <h1 className="topbar__title">浏览器任务台</h1>
         <p className="topbar__summary">
           以鼠标操作为主的任务台，用于筛选、浏览和整理当前任务。
@@ -58,12 +65,10 @@ export function WorkbenchTopbar({
           <button
             type="button"
             className="topbar__action topbar__action--management"
-            disabled={!canManageWorkspace}
-            aria-label={
-              canManageWorkspace ? "工作区管理" : "工作区管理，需要管理员权限"
-            }
+            onClick={onOpenWorkspaceDrawer}
+            aria-label="工作区管理"
           >
-            工作区管理
+            工作区
           </button>
           <button
             type="button"
