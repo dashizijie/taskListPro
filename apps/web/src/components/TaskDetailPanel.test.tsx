@@ -503,6 +503,53 @@ describe("TaskDetailPanel assignment surface", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows a local PDF preview when adding a supported PDF attachment", async () => {
+    const createObjectURL = vi.fn(() => "blob:local-pdf-preview");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL,
+      revokeObjectURL
+    });
+
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const attachmentInput = await screen.findByLabelText("添加附件");
+    const file = new File(["pdf"], "需求说明.pdf", { type: "application/pdf" });
+
+    fireEvent.change(attachmentInput, {
+      target: {
+        files: [file]
+      }
+    });
+
+    expect(createObjectURL).toHaveBeenCalledWith(file);
+    expect(screen.getByText("预览方式：PDF 预览")).toBeInTheDocument();
+    const previewFrame = screen.getByTitle("附件 PDF 预览：需求说明.pdf");
+    expect(previewFrame).toHaveAttribute("src", "blob:local-pdf-preview");
+    expect(
+      screen.queryByText("PDF 预览将在附件上传接入后显示。")
+    ).not.toBeInTheDocument();
+  });
+
   it("uses a readable fallback name when pasting an unnamed image file", async () => {
     render(
       <TaskDetailPanel

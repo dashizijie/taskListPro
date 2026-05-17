@@ -28,34 +28,34 @@ export function TaskAttachmentSection({
     useState<SelectedAttachment | null>(null);
   const [isDraggingAttachment, setIsDraggingAttachment] = useState(false);
   const [textPreview, setTextPreview] = useState<string | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
   const previewRequestIdRef = useRef(0);
-  const imagePreviewUrlRef = useRef<string | null>(null);
+  const filePreviewUrlRef = useRef<string | null>(null);
 
   async function handleAttachmentFile(file: File | null) {
     const previewRequestId = previewRequestIdRef.current + 1;
     previewRequestIdRef.current = previewRequestId;
-    revokeImagePreviewUrl();
+    revokeFilePreviewUrl();
 
     if (!file) {
       setSelectedAttachment(null);
       setTextPreview(null);
-      setImagePreviewUrl(null);
+      setFilePreviewUrl(null);
       return;
     }
 
     const nextAttachment = createSelectedAttachment(file);
     setSelectedAttachment(nextAttachment);
     setTextPreview(null);
-    setImagePreviewUrl(null);
+    setFilePreviewUrl(null);
 
     if (
-      nextAttachment.previewStrategy === "image" &&
+      canUseLocalObjectPreview(nextAttachment) &&
       typeof URL.createObjectURL === "function"
     ) {
       const nextPreviewUrl = URL.createObjectURL(file);
-      imagePreviewUrlRef.current = nextPreviewUrl;
-      setImagePreviewUrl(nextPreviewUrl);
+      filePreviewUrlRef.current = nextPreviewUrl;
+      setFilePreviewUrl(nextPreviewUrl);
       return;
     }
 
@@ -103,7 +103,7 @@ export function TaskAttachmentSection({
 
   useEffect(() => {
     return () => {
-      revokeImagePreviewUrl();
+      revokeFilePreviewUrl();
     };
   }, []);
 
@@ -186,11 +186,17 @@ export function TaskAttachmentSection({
             预览方式：{selectedAttachment.previewLabel}
           </p>
           <div className="attachment-section__preview">
-            {selectedAttachment.previewStrategy === "image" && imagePreviewUrl ? (
+            {selectedAttachment.previewStrategy === "image" && filePreviewUrl ? (
               <img
                 className="attachment-section__preview-image"
-                src={imagePreviewUrl}
+                src={filePreviewUrl}
                 alt={`附件图片预览：${selectedAttachment.name}`}
+              />
+            ) : selectedAttachment.previewStrategy === "pdf" && filePreviewUrl ? (
+              <iframe
+                className="attachment-section__preview-frame"
+                src={filePreviewUrl}
+                title={`附件 PDF 预览：${selectedAttachment.name}`}
               />
             ) : selectedAttachment.previewStrategy === "text" && textPreview !== null ? (
               <>
@@ -208,17 +214,21 @@ export function TaskAttachmentSection({
     </section>
   );
 
-  function revokeImagePreviewUrl() {
-    if (!imagePreviewUrlRef.current) {
+  function revokeFilePreviewUrl() {
+    if (!filePreviewUrlRef.current) {
       return;
     }
 
     if (typeof URL.revokeObjectURL === "function") {
-      URL.revokeObjectURL(imagePreviewUrlRef.current);
+      URL.revokeObjectURL(filePreviewUrlRef.current);
     }
 
-    imagePreviewUrlRef.current = null;
+    filePreviewUrlRef.current = null;
   }
+}
+
+function canUseLocalObjectPreview(attachment: SelectedAttachment) {
+  return attachment.previewStrategy === "image" || attachment.previewStrategy === "pdf";
 }
 
 function getTextPreviewContent(text: string) {

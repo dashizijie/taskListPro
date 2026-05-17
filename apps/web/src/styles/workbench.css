@@ -589,6 +589,15 @@
     linear-gradient(135deg, rgba(92, 72, 52, 0.08), rgba(255, 252, 248, 0.64));
 }
 
+.attachment-section__preview-frame {
+  display: block;
+  width: 100%;
+  height: 220px;
+  border: 1px solid rgba(92, 72, 52, 0.12);
+  border-radius: calc(var(--wb-radius-md) - 4px);
+  background: rgba(255, 252, 248, 0.72);
+}
+
 .attachment-section__preview-label {
   margin: 0 0 6px;
   color: var(--wb-text);
