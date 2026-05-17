@@ -17,8 +17,9 @@ describe("attachmentRules", () => {
     const file = new File(["image"], "", { type: "image/png" });
 
     expect(createSelectedAttachment(file)).toEqual({
+      canAttachToTask: true,
       name: "粘贴图片.png",
-      message: "附件上传暂未接入当前通道",
+      message: "附件已添加到任务",
       previewLabel: "图片预览",
       previewPlaceholder: "图片预览将在附件上传接入后显示。",
       previewStrategy: "image"
@@ -31,6 +32,7 @@ describe("attachmentRules", () => {
     });
 
     expect(createSelectedAttachment(file)).toEqual({
+      canAttachToTask: false,
       name: "归档包.zip",
       message: "暂不支持该附件类型",
       previewLabel: "下载",

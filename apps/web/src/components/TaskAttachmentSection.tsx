@@ -8,6 +8,7 @@ import {
 
 interface TaskAttachmentSectionProps {
   attachmentCount: number;
+  onAttachFile?: () => void;
 }
 
 type TextPreviewState =
@@ -32,7 +33,8 @@ function isEditableEventTarget(target: EventTarget | null) {
 }
 
 export function TaskAttachmentSection({
-  attachmentCount
+  attachmentCount,
+  onAttachFile
 }: TaskAttachmentSectionProps) {
   const [selectedAttachment, setSelectedAttachment] =
     useState<SelectedAttachment | null>(null);
@@ -58,6 +60,10 @@ export function TaskAttachmentSection({
     setSelectedAttachment(nextAttachment);
     setTextPreview(null);
     setFilePreviewUrl(null);
+
+    if (nextAttachment.canAttachToTask) {
+      onAttachFile?.();
+    }
 
     if (
       canUseLocalObjectPreview(nextAttachment) &&

@@ -309,7 +309,9 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(onMoveTaskToTop).toHaveBeenCalledWith("task-1");
   });
 
-  it("shows a controlled unavailable-channel message when adding an attachment", async () => {
+  it("adds a supported attachment to the task details", async () => {
+    const onUpdateTaskDetails = vi.fn();
+
     render(
       <TaskDetailPanel
         task={createTask()}
@@ -324,7 +326,7 @@ describe("TaskDetailPanel assignment surface", () => {
         onAssignTask={vi.fn()}
         onClearTaskAssignee={vi.fn()}
         onRetryAssignmentDirectory={vi.fn()}
-        onUpdateTaskDetails={vi.fn()}
+        onUpdateTaskDetails={onUpdateTaskDetails}
         onDeleteTask={vi.fn()}
         onMoveTaskToTop={vi.fn()}
       />
@@ -339,8 +341,11 @@ describe("TaskDetailPanel assignment surface", () => {
       }
     });
 
-    expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
+    expect(screen.getByText("附件已添加到任务")).toBeInTheDocument();
     expect(screen.getByText("已选择：需求说明.txt")).toBeInTheDocument();
+    expect(onUpdateTaskDetails).toHaveBeenCalledWith("task-1", {
+      attachmentCount: 1
+    });
   });
 
   it("shows an unsupported type message when adding an unsupported attachment", async () => {
@@ -412,7 +417,7 @@ describe("TaskDetailPanel assignment surface", () => {
       }
     });
 
-    expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
+    expect(screen.getByText("附件已添加到任务")).toBeInTheDocument();
     expect(screen.getByText("已选择：同步计划.md")).toBeInTheDocument();
     expect(screen.getByText("预览方式：文本预览")).toBeInTheDocument();
     expect(await screen.findByText("文本预览内容")).toBeInTheDocument();
@@ -525,7 +530,7 @@ describe("TaskDetailPanel assignment surface", () => {
       }
     });
 
-    expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
+    expect(screen.getByText("附件已添加到任务")).toBeInTheDocument();
     expect(screen.getByText("已选择：截图.webp")).toBeInTheDocument();
     expect(screen.getByText("预览方式：图片预览")).toBeInTheDocument();
     expect(screen.getByText("图片预览将在附件上传接入后显示。")).toBeInTheDocument();
@@ -703,7 +708,7 @@ describe("TaskDetailPanel assignment surface", () => {
       }
     });
 
-    expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
+    expect(screen.getByText("附件已添加到任务")).toBeInTheDocument();
     expect(screen.getByText("已选择：粘贴图片.png")).toBeInTheDocument();
   });
 
@@ -737,7 +742,7 @@ describe("TaskDetailPanel assignment surface", () => {
       }
     });
 
-    expect(screen.queryByText("附件上传暂未接入当前通道")).not.toBeInTheDocument();
+    expect(screen.queryByText("附件已添加到任务")).not.toBeInTheDocument();
     expect(screen.queryByText("已选择：编辑区截图.webp")).not.toBeInTheDocument();
   });
 });

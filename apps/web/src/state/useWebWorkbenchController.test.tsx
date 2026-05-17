@@ -129,6 +129,15 @@ function ControllerHarness() {
       >
         UpdateTaskQuickState
       </button>
+      <button
+        onClick={() =>
+          void controller.updateTaskDetails("task-1", {
+            attachmentCount: 1
+          })
+        }
+      >
+        AddAttachment
+      </button>
       <button onClick={() => void controller.deleteTask("task-1")}>DeleteTask1</button>
       <button onClick={() => void controller.deleteTask("task-2")}>DeleteTask2</button>
       <button onClick={() => void controller.moveTaskToTop("task-2")}>MoveTask2ToTop</button>
@@ -177,6 +186,9 @@ function ControllerHarness() {
       ))}
       {controller.tasks.map((task) => (
         <span key={task.id}>{`${task.id}:${task.title}:${task.priority}:${task.status}:${task.assigneeId ?? "none"}:${task.assigneeName ?? "none"}:${String(task.pinned)}:${String(task.hasAlert)}`}</span>
+      ))}
+      {controller.tasks.map((task) => (
+        <span key={`${task.id}-attachments`}>{`${task.id}:attachments:${task.attachmentCount}`}</span>
       ))}
     </div>
   );
@@ -626,6 +638,27 @@ describe("useWebWorkbenchController", () => {
         pinned: true,
         hasAlert: true,
         status: "done"
+      })
+    );
+  });
+
+  it("optimistically increments attachment count and syncs the changed task", async () => {
+    render(<ControllerHarness />);
+
+    await screen.findByText("ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "AddAttachment" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-1:attachments:1")).toBeInTheDocument();
+    });
+
+    expect(pushTaskUpsertMock).toHaveBeenCalledWith(
+      undefined,
+      "ws-web",
+      expect.objectContaining({
+        id: "task-1",
+        attachmentCount: 1
       })
     );
   });

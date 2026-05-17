@@ -34,6 +34,7 @@ export type SyncStatus = "syncing" | "synced" | "error";
 export type AssignmentState = "loading" | "ready" | "error";
 export type WorkspaceRoleState = "role-loading" | "role-ready" | "role-error";
 export type EditableTaskDetails = Partial<{
+  attachmentCount: number;
   title: string;
   priority: TaskPriority;
   status: TaskStatus;
@@ -563,13 +564,23 @@ export function useWebWorkbenchController() {
     const nextStatus = details.status ?? currentTask.status;
     const nextPinned = details.pinned ?? currentTask.pinned;
     const nextHasAlert = details.hasAlert ?? currentTask.hasAlert;
+    const nextAttachmentCount =
+      details.attachmentCount ?? currentTask.attachmentCount;
+
+    if (
+      !Number.isInteger(nextAttachmentCount) ||
+      nextAttachmentCount < 0
+    ) {
+      return false;
+    }
 
     if (
       currentTask.title === nextTitle &&
       currentTask.priority === nextPriority &&
       currentTask.status === nextStatus &&
       currentTask.pinned === nextPinned &&
-      currentTask.hasAlert === nextHasAlert
+      currentTask.hasAlert === nextHasAlert &&
+      currentTask.attachmentCount === nextAttachmentCount
     ) {
       return true;
     }
@@ -585,6 +596,7 @@ export function useWebWorkbenchController() {
             status: nextStatus,
             pinned: nextPinned,
             hasAlert: nextHasAlert,
+            attachmentCount: nextAttachmentCount,
             updatedAt: new Date().toISOString()
           }
         : task

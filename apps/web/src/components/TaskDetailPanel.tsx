@@ -10,7 +10,10 @@ import { useEffect, useState } from "react";
 import { TaskAttachmentSection } from "./TaskAttachmentSection";
 
 type TaskDetailUpdate = Partial<
-  Pick<TaskRecord, "title" | "priority" | "status" | "pinned" | "hasAlert">
+  Pick<
+    TaskRecord,
+    "title" | "priority" | "status" | "pinned" | "hasAlert" | "attachmentCount"
+  >
 >;
 
 interface TaskDetailPanelProps {
@@ -365,7 +368,14 @@ export function TaskDetailPanel({
         </section>
       </div>
 
-      <TaskAttachmentSection attachmentCount={task.attachmentCount} />
+      <TaskAttachmentSection
+        attachmentCount={task.attachmentCount}
+        onAttachFile={() =>
+          onUpdateTaskDetails(task.id, {
+            attachmentCount: task.attachmentCount + 1
+          })
+        }
+      />
     </aside>
   );
 }

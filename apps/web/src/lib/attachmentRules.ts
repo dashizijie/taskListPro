@@ -57,6 +57,7 @@ const OFFICE_ATTACHMENT_EXTENSIONS = new Set([
 ]);
 
 export interface SelectedAttachment {
+  canAttachToTask: boolean;
   name: string;
   message: string;
   previewLabel: string;
@@ -131,9 +132,10 @@ export function createSelectedAttachment(file: File): SelectedAttachment {
   const previewStrategy = getAttachmentPreviewStrategy(file);
 
   return {
+    canAttachToTask: SUPPORTED_ATTACHMENT_EXTENSIONS.has(extension),
     name: getAttachmentDisplayName(file, extension),
     message: SUPPORTED_ATTACHMENT_EXTENSIONS.has(extension)
-      ? "附件上传暂未接入当前通道"
+      ? "附件已添加到任务"
       : "暂不支持该附件类型",
     previewLabel: getAttachmentPreviewLabel(previewStrategy),
     previewPlaceholder: getAttachmentPreviewPlaceholder(previewStrategy),
