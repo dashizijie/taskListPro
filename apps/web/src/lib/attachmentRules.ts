@@ -21,12 +21,39 @@ export const ATTACHMENT_ACCEPT_VALUE = Array.from(SUPPORTED_ATTACHMENT_EXTENSION
   .map((extension) => `.${extension}`)
   .join(",");
 
+export type AttachmentPreviewStrategy =
+  | "image"
+  | "pdf"
+  | "text"
+  | "office"
+  | "download";
+
 const ATTACHMENT_EXTENSION_BY_MIME_TYPE = new Map([
   ["image/png", "png"],
   ["image/jpeg", "jpg"],
   ["image/bmp", "bmp"],
   ["image/gif", "gif"],
   ["image/webp", "webp"]
+]);
+
+const IMAGE_ATTACHMENT_EXTENSIONS = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "bmp",
+  "gif",
+  "webp"
+]);
+
+const TEXT_ATTACHMENT_EXTENSIONS = new Set(["txt", "csv", "md"]);
+
+const OFFICE_ATTACHMENT_EXTENSIONS = new Set([
+  "ppt",
+  "pptx",
+  "xls",
+  "xlsx",
+  "doc",
+  "docx"
 ]);
 
 export interface SelectedAttachment {
@@ -75,4 +102,29 @@ export function createSelectedAttachment(file: File): SelectedAttachment {
       ? "附件上传暂未接入当前通道"
       : "暂不支持该附件类型"
   };
+}
+
+export function getAttachmentPreviewStrategy(
+  file: File
+): AttachmentPreviewStrategy {
+  const extension = getAttachmentExtensionFromFile(file);
+  const mimeType = file.type.toLowerCase();
+
+  if (IMAGE_ATTACHMENT_EXTENSIONS.has(extension) || mimeType.startsWith("image/")) {
+    return "image";
+  }
+
+  if (extension === "pdf" || mimeType === "application/pdf") {
+    return "pdf";
+  }
+
+  if (TEXT_ATTACHMENT_EXTENSIONS.has(extension) || mimeType.startsWith("text/")) {
+    return "text";
+  }
+
+  if (OFFICE_ATTACHMENT_EXTENSIONS.has(extension)) {
+    return "office";
+  }
+
+  return "download";
 }

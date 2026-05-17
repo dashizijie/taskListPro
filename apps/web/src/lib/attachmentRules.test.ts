@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   ATTACHMENT_ACCEPT_VALUE,
-  createSelectedAttachment
+  createSelectedAttachment,
+  getAttachmentPreviewStrategy
 } from "./attachmentRules";
 
 describe("attachmentRules", () => {
@@ -30,5 +31,47 @@ describe("attachmentRules", () => {
       name: "归档包.zip",
       message: "暂不支持该附件类型"
     });
+  });
+
+  it("returns image preview for image attachments", () => {
+    expect(
+      getAttachmentPreviewStrategy(
+        new File(["image"], "界面截图.webp", { type: "image/webp" })
+      )
+    ).toBe("image");
+  });
+
+  it("returns PDF preview for PDF attachments", () => {
+    expect(
+      getAttachmentPreviewStrategy(
+        new File(["pdf"], "需求说明.pdf", { type: "application/pdf" })
+      )
+    ).toBe("pdf");
+  });
+
+  it("returns text preview for readable text attachments", () => {
+    expect(
+      getAttachmentPreviewStrategy(
+        new File(["# notes"], "记录.md", { type: "text/markdown" })
+      )
+    ).toBe("text");
+  });
+
+  it("returns office preview for office document attachments", () => {
+    expect(
+      getAttachmentPreviewStrategy(
+        new File(["doc"], "评审材料.docx", {
+          type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        })
+      )
+    ).toBe("office");
+  });
+
+  it("returns download for unsupported preview types", () => {
+    expect(
+      getAttachmentPreviewStrategy(
+        new File(["archive"], "归档包.zip", { type: "application/zip" })
+      )
+    ).toBe("download");
   });
 });
