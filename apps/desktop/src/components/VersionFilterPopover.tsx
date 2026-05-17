@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface VersionFilterPopoverProps {
   currentValue: string | null;
@@ -11,7 +11,34 @@ export function VersionFilterPopover({
   currentValue,
   onChange
 }: VersionFilterPopoverProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    function closeOnOutsideMouseDown(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", closeOnOutsideMouseDown);
+    window.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideMouseDown);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
 
   function selectVersion(value: string | null) {
     onChange(value);
@@ -19,7 +46,7 @@ export function VersionFilterPopover({
   }
 
   return (
-    <div className="version-filter">
+    <div className="version-filter" ref={rootRef}>
       <button
         aria-label="按版本筛选"
         aria-expanded={open}

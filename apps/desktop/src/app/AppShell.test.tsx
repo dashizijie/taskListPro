@@ -34,4 +34,32 @@ describe("AppShell", () => {
     expect(screen.getByRole("menu", { name: "版本筛选" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "全部版本" })).toBeInTheDocument();
   });
+
+  it("closes the version menu after a version option is selected", () => {
+    render(<AppShell />);
+
+    fireEvent.click(screen.getByRole("button", { name: "按版本筛选" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "v1.0" }));
+
+    expect(screen.queryByRole("menu", { name: "版本筛选" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "按版本筛选" })).toHaveTextContent("v1.0");
+  });
+
+  it("closes the version menu with Escape", () => {
+    render(<AppShell />);
+
+    fireEvent.click(screen.getByRole("button", { name: "按版本筛选" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(screen.queryByRole("menu", { name: "版本筛选" })).not.toBeInTheDocument();
+  });
+
+  it("closes the version menu when clicking outside it", () => {
+    render(<AppShell />);
+
+    fireEvent.click(screen.getByRole("button", { name: "按版本筛选" }));
+    fireEvent.mouseDown(document.body);
+
+    expect(screen.queryByRole("menu", { name: "版本筛选" })).not.toBeInTheDocument();
+  });
 });
