@@ -419,6 +419,45 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText(/第一步：确认任务状态/)).toBeInTheDocument();
   });
 
+  it("shows a loading message while reading a local text preview", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const attachmentInput = await screen.findByLabelText("添加附件");
+    const file = new File(["慢速内容"], "慢速记录.txt", { type: "text/plain" });
+    Object.defineProperty(file, "text", {
+      value: vi.fn(() => new Promise<string>(() => {}))
+    });
+
+    fireEvent.change(attachmentInput, {
+      target: {
+        files: [file]
+      }
+    });
+
+    expect(screen.getByText("正在读取文本预览...")).toBeInTheDocument();
+    expect(
+      screen.queryByText("文本预览将在文件读取接入后显示。")
+    ).not.toBeInTheDocument();
+  });
+
   it("shows a truncation hint for long local text previews", async () => {
     render(
       <TaskDetailPanel

@@ -10,10 +10,15 @@ interface TaskAttachmentSectionProps {
   attachmentCount: number;
 }
 
-interface TextPreviewState {
-  content: string;
-  truncated: boolean;
-}
+type TextPreviewState =
+  | {
+      status: "loading";
+    }
+  | {
+      content: string;
+      status: "ready";
+      truncated: boolean;
+    };
 
 const TEXT_PREVIEW_LIMIT = 1000;
 
@@ -68,6 +73,8 @@ export function TaskAttachmentSection({
       return;
     }
 
+    setTextPreview({ status: "loading" });
+
     try {
       const text = await readAttachmentText(file);
 
@@ -80,6 +87,7 @@ export function TaskAttachmentSection({
       if (previewRequestIdRef.current === previewRequestId) {
         setTextPreview({
           content: "文本预览读取失败。",
+          status: "ready",
           truncated: false
         });
       }
@@ -222,15 +230,23 @@ export function TaskAttachmentSection({
               />
             ) : selectedAttachment.previewStrategy === "text" && textPreview !== null ? (
               <>
-                <p className="attachment-section__preview-label">文本预览内容</p>
-                {textPreview.truncated ? (
-                  <p className="attachment-section__preview-hint">
-                    文本内容较长，已截断显示前 1000 个字符。
+                {textPreview.status === "loading" ? (
+                  <p className="attachment-section__preview-copy">
+                    正在读取文本预览...
                   </p>
-                ) : null}
-                <pre className="attachment-section__preview-text">
-                  {textPreview.content}
-                </pre>
+                ) : (
+                  <>
+                    <p className="attachment-section__preview-label">文本预览内容</p>
+                    {textPreview.truncated ? (
+                      <p className="attachment-section__preview-hint">
+                        文本内容较长，已截断显示前 1000 个字符。
+                      </p>
+                    ) : null}
+                    <pre className="attachment-section__preview-text">
+                      {textPreview.content}
+                    </pre>
+                  </>
+                )}
               </>
             ) : (
               <p className="attachment-section__preview-copy">
@@ -264,6 +280,7 @@ function getTextPreviewContent(text: string): TextPreviewState {
   if (text.length === 0) {
     return {
       content: "文本文件为空。",
+      status: "ready",
       truncated: false
     };
   }
@@ -271,12 +288,14 @@ function getTextPreviewContent(text: string): TextPreviewState {
   if (text.length <= TEXT_PREVIEW_LIMIT) {
     return {
       content: text,
+      status: "ready",
       truncated: false
     };
   }
 
   return {
     content: `${text.slice(0, TEXT_PREVIEW_LIMIT)}...`,
+    status: "ready",
     truncated: true
   };
 }
