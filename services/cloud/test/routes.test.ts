@@ -176,6 +176,138 @@ describe("cloud routes", () => {
     });
   });
 
+  it("returns seeded workspace summaries", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces"
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      workspaces: expect.arrayContaining([
+        expect.objectContaining({
+          id: "ws-web",
+          name: "浏览器工作区",
+          createdByName: "Alex",
+          adminSecretHash: null
+        }),
+        expect.objectContaining({
+          id: "ws-desktop",
+          name: "桌面工作区",
+          createdByName: "Mina",
+          adminSecretHash: null
+        })
+      ])
+    });
+  });
+
+  it("creates and renames a workspace", async () => {
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces",
+      payload: {
+        name: "移动端筹备",
+        createdByName: "晴子"
+      }
+    });
+
+    expect(createResponse.statusCode).toBe(201);
+    expect(createResponse.json()).toEqual({
+      workspace: expect.objectContaining({
+        name: "移动端筹备",
+        createdByName: "晴子",
+        adminSecretHash: null
+      })
+    });
+
+    const workspaceId = createResponse.json().workspace.id;
+    const renameResponse = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/workspaces/${workspaceId}`,
+      payload: {
+        name: "移动端任务台"
+      }
+    });
+
+    expect(renameResponse.statusCode).toBe(200);
+    expect(renameResponse.json()).toEqual({
+      workspace: expect.objectContaining({
+        id: workspaceId,
+        name: "移动端任务台",
+        createdByName: "晴子"
+      })
+    });
+  });
+
+  it("manages workspace versions without deleting task version history", async () => {
+    const listResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces/ws-web/versions"
+    });
+
+    expect(listResponse.statusCode).toBe(200);
+    expect(listResponse.json()).toEqual({
+      workspaceId: "ws-web",
+      versions: expect.arrayContaining([
+        expect.objectContaining({
+          id: "v1",
+          workspaceId: "ws-web",
+          name: "发布看板",
+          archivedAt: null
+        })
+      ])
+    });
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-web/versions",
+      payload: {
+        name: "内测版本"
+      }
+    });
+
+    expect(createResponse.statusCode).toBe(201);
+    expect(createResponse.json()).toEqual({
+      version: expect.objectContaining({
+        workspaceId: "ws-web",
+        name: "内测版本",
+        archivedAt: null
+      })
+    });
+
+    const versionId = createResponse.json().version.id;
+    const renameResponse = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/workspaces/ws-web/versions/${versionId}`,
+      payload: {
+        name: "内测验收"
+      }
+    });
+
+    expect(renameResponse.statusCode).toBe(200);
+    expect(renameResponse.json()).toEqual({
+      version: expect.objectContaining({
+        id: versionId,
+        name: "内测验收",
+        archivedAt: null
+      })
+    });
+
+    const archiveResponse = await app.inject({
+      method: "POST",
+      url: `/api/v1/workspaces/ws-web/versions/${versionId}/archive`
+    });
+
+    expect(archiveResponse.statusCode).toBe(200);
+    expect(archiveResponse.json()).toEqual({
+      version: expect.objectContaining({
+        id: versionId,
+        name: "内测验收",
+        archivedAt: expect.any(String)
+      })
+    });
+  });
+
   it("stores task upserts in memory and serves snapshots by workspace", async () => {
     const upsertResponse = await app.inject({
       method: "POST",

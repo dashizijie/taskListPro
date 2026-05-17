@@ -28,6 +28,54 @@ export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
   return typeof value === "string" && WORKSPACE_ROLES.includes(value as WorkspaceRole);
 }
 
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  createdByName: string;
+  adminSecretHash: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceVersion {
+  id: string;
+  workspaceId: string;
+  name: string;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function isWorkspaceSummary(value: unknown): value is WorkspaceSummary {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.createdByName === "string" &&
+    (typeof value.adminSecretHash === "string" || value.adminSecretHash === null) &&
+    typeof value.createdAt === "string" &&
+    typeof value.updatedAt === "string"
+  );
+}
+
+export function isWorkspaceVersion(value: unknown): value is WorkspaceVersion {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.workspaceId === "string" &&
+    typeof value.name === "string" &&
+    (typeof value.archivedAt === "string" || value.archivedAt === null) &&
+    typeof value.createdAt === "string" &&
+    typeof value.updatedAt === "string"
+  );
+}
+
 export interface AssignmentTarget {
   id: string;
   workspaceId: string;
@@ -106,4 +154,8 @@ export function filterTasks(tasks: TaskRecord[], filter: TaskFilter): TaskRecord
 
     return task.title.toLocaleLowerCase().includes(normalizedSearch);
   });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }

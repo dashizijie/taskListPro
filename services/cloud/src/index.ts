@@ -4,6 +4,8 @@ import {
   TASK_STATUSES,
   type AssignmentTarget,
   type TaskRecord,
+  type WorkspaceSummary,
+  type WorkspaceVersion,
   type WorkspaceRole
 } from "@tasklist/core";
 import {
@@ -21,6 +23,8 @@ type TaskStore = Map<string, Map<string, TaskRecord>>;
 type CursorStore = Map<string, number>;
 type AssignmentTargetStore = Map<string, AssignmentTarget[]>;
 type WorkspaceRoleStore = Map<string, WorkspaceRole>;
+type WorkspaceStore = Map<string, WorkspaceSummary>;
+type WorkspaceVersionStore = Map<string, WorkspaceVersion[]>;
 
 export function buildServer() {
   const app = Fastify({
@@ -109,6 +113,30 @@ export function buildServer() {
     ["ws-web", "admin"],
     ["ws-desktop", "member"]
   ]);
+  const workspaces: WorkspaceStore = new Map(
+    [
+      createSeedWorkspace("ws-1", "默认工作区", "Alex", "2026-05-14T08:00:00.000Z"),
+      createSeedWorkspace("ws-web", "浏览器工作区", "Alex", "2026-05-14T08:00:00.000Z"),
+      createSeedWorkspace("ws-desktop", "桌面工作区", "Mina", "2026-05-15T08:00:00.000Z")
+    ].map((workspace) => [workspace.id, workspace])
+  );
+  const workspaceVersions: WorkspaceVersionStore = new Map([
+    [
+      "ws-web",
+      [
+        createSeedVersion("v1", "ws-web", "发布看板", "2026-05-14T08:00:00.000Z"),
+        createSeedVersion("v2", "ws-web", "运维评审", "2026-05-14T09:00:00.000Z")
+      ]
+    ],
+    [
+      "ws-1",
+      [createSeedVersion("v1", "ws-1", "Launch", "2026-05-14T08:00:00.000Z")]
+    ],
+    [
+      "ws-desktop",
+      [createSeedVersion("v1", "ws-desktop", "桌面体验", "2026-05-15T08:00:00.000Z")]
+    ]
+  ]);
 
   app.get("/health", async () => {
     return { ok: true };
@@ -133,6 +161,201 @@ export function buildServer() {
       };
     }
   );
+
+  app.get("/api/v1/workspaces", async () => {
+    return {
+      workspaces: Array.from(workspaces.values())
+    };
+  });
+
+  app.post<{ Body: { name?: unknown; createdByName?: unknown } }>(
+    "/api/v1/workspaces",
+    async (request, reply) => {
+      const name = normalizeRequiredName(request.body.name);
+      const createdByName = normalizeRequiredName(request.body.createdByName);
+
+      if (!name || !createdByName) {
+        reply.code(400);
+
+        return { error: "Workspace name and creator name are required" };
+      }
+
+      const now = new Date().toISOString();
+      const workspace: WorkspaceSummary = {
+        id: `ws-${slugifyWorkspaceId(name)}-${workspaces.size + 1}`,
+        name,
+        createdByName,
+        adminSecretHash: null,
+        createdAt: now,
+        updatedAt: now
+      };
+      workspaces.set(workspace.id, workspace);
+      workspaceVersions.set(workspace.id, []);
+      workspaceRoles.set(workspace.id, "admin");
+      assignmentTargets.set(workspace.id, [
+        createCurrentAssignmentTarget(workspace.id, createdByName)
+      ]);
+
+      reply.code(201);
+
+      return { workspace };
+    }
+  );
+
+  app.patch<{
+    Body: { name?: unknown };
+    Params: { workspaceId: string };
+  }>("/api/v1/workspaces/:workspaceId", async (request, reply) => {
+    const workspace = workspaces.get(request.params.workspaceId);
+    const name = normalizeRequiredName(request.body.name);
+
+    if (!workspace) {
+      reply.code(404);
+
+      return { error: "Workspace not found" };
+    }
+
+    if (!name) {
+      reply.code(400);
+
+      return { error: "Workspace name is required" };
+    }
+
+    const renamedWorkspace: WorkspaceSummary = {
+      ...workspace,
+      name,
+      updatedAt: new Date().toISOString()
+    };
+    workspaces.set(renamedWorkspace.id, renamedWorkspace);
+
+    return { workspace: renamedWorkspace };
+  });
+
+  app.get<{ Params: { workspaceId: string } }>(
+    "/api/v1/workspaces/:workspaceId/versions",
+    async (request, reply) => {
+      if (!workspaces.has(request.params.workspaceId)) {
+        reply.code(404);
+
+        return {
+          workspaceId: request.params.workspaceId,
+          versions: []
+        };
+      }
+
+      return {
+        workspaceId: request.params.workspaceId,
+        versions: workspaceVersions.get(request.params.workspaceId) ?? []
+      };
+    }
+  );
+
+  app.post<{
+    Body: { name?: unknown };
+    Params: { workspaceId: string };
+  }>("/api/v1/workspaces/:workspaceId/versions", async (request, reply) => {
+    const name = normalizeRequiredName(request.body.name);
+
+    if (!workspaces.has(request.params.workspaceId)) {
+      reply.code(404);
+
+      return { error: "Workspace not found" };
+    }
+
+    if (!name) {
+      reply.code(400);
+
+      return { error: "Version name is required" };
+    }
+
+    const versions = workspaceVersions.get(request.params.workspaceId) ?? [];
+    const now = new Date().toISOString();
+    const version: WorkspaceVersion = {
+      id: `version-${versions.length + 1}-${slugifyWorkspaceId(name)}`,
+      workspaceId: request.params.workspaceId,
+      name,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    workspaceVersions.set(request.params.workspaceId, [...versions, version]);
+
+    reply.code(201);
+
+    return { version };
+  });
+
+  app.patch<{
+    Body: { name?: unknown };
+    Params: { workspaceId: string; versionId: string };
+  }>("/api/v1/workspaces/:workspaceId/versions/:versionId", async (request, reply) => {
+    const name = normalizeRequiredName(request.body.name);
+    const versions = workspaceVersions.get(request.params.workspaceId);
+
+    if (!versions) {
+      reply.code(404);
+
+      return { error: "Workspace not found" };
+    }
+
+    if (!name) {
+      reply.code(400);
+
+      return { error: "Version name is required" };
+    }
+
+    const version = versions.find((item) => item.id === request.params.versionId);
+
+    if (!version) {
+      reply.code(404);
+
+      return { error: "Version not found" };
+    }
+
+    const renamedVersion: WorkspaceVersion = {
+      ...version,
+      name,
+      updatedAt: new Date().toISOString()
+    };
+    workspaceVersions.set(
+      request.params.workspaceId,
+      versions.map((item) => (item.id === renamedVersion.id ? renamedVersion : item))
+    );
+
+    return { version: renamedVersion };
+  });
+
+  app.post<{
+    Params: { workspaceId: string; versionId: string };
+  }>("/api/v1/workspaces/:workspaceId/versions/:versionId/archive", async (request, reply) => {
+    const versions = workspaceVersions.get(request.params.workspaceId);
+
+    if (!versions) {
+      reply.code(404);
+
+      return { error: "Workspace not found" };
+    }
+
+    const version = versions.find((item) => item.id === request.params.versionId);
+
+    if (!version) {
+      reply.code(404);
+
+      return { error: "Version not found" };
+    }
+
+    const archivedVersion: WorkspaceVersion = {
+      ...version,
+      archivedAt: version.archivedAt ?? new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    workspaceVersions.set(
+      request.params.workspaceId,
+      versions.map((item) => (item.id === archivedVersion.id ? archivedVersion : item))
+    );
+
+    return { version: archivedVersion };
+  });
 
   app.get<{ Params: { workspaceId: string } }>(
     "/api/v1/sync/snapshot/:workspaceId",
@@ -374,6 +597,75 @@ export function buildServer() {
 
 function formatCursor(workspaceId: string, value: number): string {
   return `${workspaceId}:${value}`;
+}
+
+function createSeedWorkspace(
+  id: string,
+  name: string,
+  createdByName: string,
+  timestamp: string
+): WorkspaceSummary {
+  return {
+    id,
+    name,
+    createdByName,
+    adminSecretHash: null,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  };
+}
+
+function createSeedVersion(
+  id: string,
+  workspaceId: string,
+  name: string,
+  timestamp: string
+): WorkspaceVersion {
+  return {
+    id,
+    workspaceId,
+    name,
+    archivedAt: null,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  };
+}
+
+function createCurrentAssignmentTarget(
+  workspaceId: string,
+  name: string
+): AssignmentTarget {
+  return {
+    id: "me",
+    workspaceId,
+    name,
+    kind: "self",
+    source: "cloud",
+    clientType: "browser",
+    online: true,
+    lastSeenAt: new Date().toISOString(),
+    isCurrent: true,
+    sortOrder: 0
+  };
+}
+
+function normalizeRequiredName(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const normalizedValue = value.trim();
+  return normalizedValue ? normalizedValue : null;
+}
+
+function slugifyWorkspaceId(value: string): string {
+  const slug = value
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return slug || "workspace";
 }
 
 function isConsistentUpsertMessage(
