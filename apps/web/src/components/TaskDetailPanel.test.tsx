@@ -444,6 +444,39 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("已选择：截图.webp")).toBeInTheDocument();
   });
 
+  it("uses a readable fallback name when pasting an unnamed image file", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const file = new File(["image"], "", { type: "image/png" });
+
+    fireEvent.paste(window, {
+      clipboardData: {
+        files: [file]
+      }
+    });
+
+    expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
+    expect(screen.getByText("已选择：粘贴图片.png")).toBeInTheDocument();
+  });
+
   it("does not treat files pasted into editable fields as attachments", async () => {
     render(
       <TaskDetailPanel
