@@ -3,7 +3,8 @@ import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   type AssignmentTarget,
-  type TaskRecord
+  type TaskRecord,
+  type WorkspaceRole
 } from "@tasklist/core";
 import {
   SYNC_CHANNELS,
@@ -19,6 +20,7 @@ import {
 type TaskStore = Map<string, Map<string, TaskRecord>>;
 type CursorStore = Map<string, number>;
 type AssignmentTargetStore = Map<string, AssignmentTarget[]>;
+type WorkspaceRoleStore = Map<string, WorkspaceRole>;
 
 export function buildServer() {
   const app = Fastify({
@@ -102,6 +104,11 @@ export function buildServer() {
       ]
     ]
   ]);
+  const workspaceRoles: WorkspaceRoleStore = new Map([
+    ["ws-1", "admin"],
+    ["ws-web", "admin"],
+    ["ws-desktop", "member"]
+  ]);
 
   app.get("/health", async () => {
     return { ok: true };
@@ -113,6 +120,16 @@ export function buildServer() {
       return {
         workspaceId: request.params.workspaceId,
         targets: assignmentTargets.get(request.params.workspaceId) ?? []
+      };
+    }
+  );
+
+  app.get<{ Params: { workspaceId: string } }>(
+    "/api/v1/workspace-role/:workspaceId",
+    async (request) => {
+      return {
+        workspaceId: request.params.workspaceId,
+        role: workspaceRoles.get(request.params.workspaceId) ?? "member"
       };
     }
   );

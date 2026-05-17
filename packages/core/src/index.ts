@@ -14,6 +14,20 @@ export const ASSIGNMENT_TARGET_SOURCES = ["cloud", "lan"] as const;
 
 export type AssignmentTargetSource = (typeof ASSIGNMENT_TARGET_SOURCES)[number];
 
+export const WORKSPACE_ROLES = ["admin", "member", "viewer"] as const;
+
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
+
+export const workspaceRoleLabels: Record<WorkspaceRole, string> = {
+  admin: "管理员",
+  member: "成员",
+  viewer: "只读"
+};
+
+export function isWorkspaceRole(value: unknown): value is WorkspaceRole {
+  return typeof value === "string" && WORKSPACE_ROLES.includes(value as WorkspaceRole);
+}
+
 export interface AssignmentTarget {
   id: string;
   workspaceId: string;

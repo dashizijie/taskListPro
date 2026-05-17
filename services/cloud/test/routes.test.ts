@@ -137,6 +137,45 @@ describe("cloud routes", () => {
     });
   });
 
+  it("returns the current workspace role for ws-1", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspace-role/ws-1"
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      workspaceId: "ws-1",
+      role: "admin"
+    });
+  });
+
+  it("returns member role for the seeded desktop workspace", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspace-role/ws-desktop"
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      workspaceId: "ws-desktop",
+      role: "member"
+    });
+  });
+
+  it("falls back to member role for unknown workspaces", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspace-role/ws-unknown"
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      workspaceId: "ws-unknown",
+      role: "member"
+    });
+  });
+
   it("stores task upserts in memory and serves snapshots by workspace", async () => {
     const upsertResponse = await app.inject({
       method: "POST",
