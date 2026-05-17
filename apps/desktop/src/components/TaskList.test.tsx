@@ -171,13 +171,18 @@ describe("TaskList", () => {
   it("keeps long titles readable in the small-window row layout", () => {
     const longTitle =
       "这是一条很长的桌面端任务标题，用来验证小窗模式下任务行可以换行显示，不会依赖全屏宽度";
+    const baseTask = tasks[0];
+
+    if (!baseTask) {
+      throw new Error("Expected a seeded desktop task");
+    }
 
     render(
       <TaskList
         selectedTaskId="task-long"
         tasks={[
           {
-            ...tasks[0],
+            ...baseTask,
             id: "task-long",
             title: longTitle
           }
