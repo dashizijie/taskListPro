@@ -1,9 +1,9 @@
 .app-shell {
   min-height: 100vh;
-  padding: 24px;
+  padding: 18px;
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: 20px;
+  gap: 14px;
 }
 
 .topbar {
@@ -175,8 +175,8 @@
 
 .workbench {
   display: grid;
-  grid-template-columns: minmax(220px, 0.85fr) minmax(360px, 1.45fr) minmax(240px, 0.95fr);
-  gap: 18px;
+  grid-template-columns: minmax(200px, 240px) minmax(360px, 1fr) minmax(420px, 520px);
+  gap: 14px;
   min-height: 0;
 }
 
@@ -185,23 +185,22 @@
   min-height: 420px;
   padding: 22px 20px;
   border: 1px solid var(--wb-line);
-  border-radius: var(--wb-radius-xl);
+  border-radius: var(--wb-radius-lg);
   background:
     linear-gradient(180deg, var(--wb-surface) 0%, var(--wb-surface-strong) 100%);
   box-shadow: var(--wb-shadow);
 }
 
 .workbench__sidebar--left {
-  transform: rotate(-0.4deg);
+  transform: none;
 }
 
 .workbench__sidebar--right {
-  transform: rotate(0.4deg);
+  transform: none;
 }
 
 .workbench__main {
-  background:
-    linear-gradient(180deg, rgba(252, 247, 240, 0.98), rgba(240, 230, 218, 0.94));
+  background: var(--wb-surface);
   grid-template-rows: auto 1fr;
   display: grid;
   gap: 16px;
@@ -371,10 +370,9 @@
 .task-row {
   position: relative;
   width: 100%;
-  border: 1px solid rgba(92, 72, 52, 0.1);
-  border-radius: var(--wb-radius-lg);
-  background:
-    linear-gradient(180deg, rgba(255, 252, 248, 0.96), rgba(244, 236, 226, 0.92));
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-md);
+  background: var(--wb-paper);
   box-shadow: var(--wb-shadow-soft);
   text-align: left;
   cursor: pointer;
@@ -385,8 +383,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 12px;
-  padding: 14px;
+  gap: 10px;
+  padding: 12px;
 }
 
 .task-row:hover {
@@ -396,7 +394,7 @@
 
 .task-row--selected {
   border-color: rgba(63, 95, 99, 0.28);
-  box-shadow: 0 20px 45px rgba(92, 72, 52, 0.14);
+  box-shadow: 0 16px 34px rgba(33, 48, 44, 0.12);
 }
 
 .task-row__select {
@@ -416,7 +414,8 @@
 
 .task-row__quick-action {
   align-self: start;
-  padding: 0.55rem 0.75rem;
+  min-height: 34px;
+  padding: 0.45rem 0.65rem;
   border-radius: 999px;
   border: 1px solid var(--wb-line);
   background: rgba(255, 252, 248, 0.9);
@@ -496,7 +495,11 @@
 }
 
 .task-row__title {
-  font-size: 1.2rem;
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .detail-panel {
@@ -839,7 +842,13 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
+  .workbench {
+    grid-template-columns: minmax(180px, 220px) minmax(320px, 1fr) minmax(360px, 440px);
+  }
+}
+
+@media (max-width: 960px) {
   .app-shell {
     padding: 16px;
   }

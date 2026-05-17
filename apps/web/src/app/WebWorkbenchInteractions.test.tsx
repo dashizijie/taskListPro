@@ -10,6 +10,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WebWorkbench } from "./WebWorkbench";
 
+const { fetchWorkspaceRoleMock } = vi.hoisted(() => ({
+  fetchWorkspaceRoleMock: vi.fn()
+}));
+
+vi.mock("../lib/workspaceRoleClient", () => ({
+  fetchWorkspaceRole: fetchWorkspaceRoleMock
+}));
+
 function createDeferredResponse<T>() {
   let resolvePromise: (value: T) => void = () => undefined;
   let rejectPromise: (reason?: unknown) => void = () => undefined;
@@ -64,6 +72,10 @@ describe("WebWorkbench interactions", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
+    fetchWorkspaceRoleMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      role: "admin"
+    });
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -71,6 +83,7 @@ describe("WebWorkbench interactions", () => {
     cleanup();
     vi.unstubAllGlobals();
     fetchMock.mockReset();
+    fetchWorkspaceRoleMock.mockReset();
     localStorage.clear();
   });
 
@@ -146,6 +159,52 @@ describe("WebWorkbench interactions", () => {
 
     expect(within(detailPanel).getByText("Mina")).toBeInTheDocument();
     expect(within(detailPanel).getByText("尚未同步任何附件")).toBeInTheDocument();
+  });
+
+  it("renders long task titles as readable adaptive rows", async () => {
+    const longTitle =
+      "这是一条很长的任务标题，用来验证 Web 任务列表 item 会根据内容自然增高，而不是把标题挤压成固定高度";
+
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-long",
+          tasks: [
+            {
+              id: "task-long",
+              workspaceId: "ws-web",
+              title: longTitle,
+              priority: "A",
+              status: "doing",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-17T08:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ workspaceId: "ws-web", targets: [] })
+      });
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-long")).toBeInTheDocument();
+    });
+
+    const row = getTaskRow("task-long");
+    expect(within(row).getByText(longTitle)).toHaveClass("task-row__title");
+    expect(row).toHaveClass("task-row--adaptive");
   });
 
   it("keeps current-account assignment actions disabled until the assignment directory is ready", async () => {

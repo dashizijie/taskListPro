@@ -4,8 +4,8 @@
 :root {
   font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
   background:
-    radial-gradient(circle at top left, rgba(255, 255, 255, 0.75), transparent 28%),
-    linear-gradient(180deg, #f7f0e6 0%, var(--wb-bg) 100%);
+    radial-gradient(circle at top left, rgba(255, 255, 255, 0.82), transparent 26%),
+    linear-gradient(180deg, var(--wb-paper) 0%, var(--wb-bg) 100%);
   color: var(--wb-text);
 }
 

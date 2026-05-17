@@ -54,7 +54,7 @@ export function TaskRow({
     <div
       role="listitem"
       data-task-id={task.id}
-      className={`task-row ${isSelected ? "task-row--selected" : ""}`}
+      className={`task-row task-row--adaptive ${isSelected ? "task-row--selected" : ""}`}
       onContextMenu={(event) => {
         event.preventDefault();
         onSelect();
@@ -95,7 +95,7 @@ export function TaskRow({
           onAssignToCurrentUser(task.id);
         }}
       >
-        分配给当前账号
+        分配给我
       </button>
 
       {isContextMenuOpen ? (
