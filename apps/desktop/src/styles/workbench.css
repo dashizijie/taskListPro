@@ -1,6 +1,6 @@
 .workbench {
   min-height: 100vh;
-  padding: 12px;
+  padding: 76px 14px 14px;
   background: var(--dt-bg-canvas);
   color: var(--dt-text-main);
 }
@@ -35,11 +35,12 @@
 }
 
 .status-corner {
-  display: grid;
-  gap: 6px;
-  align-content: center;
-  justify-items: start;
-  padding: 12px 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 8px 10px;
   text-align: left;
   cursor: pointer;
 }
@@ -54,14 +55,19 @@
 }
 
 .status-corner__workspace {
+  min-width: 0;
   font-size: 0.9rem;
   color: var(--dt-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .status-corner__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
+  justify-content: end;
   color: var(--dt-text-soft);
 }
 
@@ -129,23 +135,28 @@
 .toolbar-filters__search,
 .toolbar-filters__button {
   width: 100%;
-  min-height: 52px;
-  padding: 14px 16px;
+  min-height: 40px;
+  padding: 9px 11px;
+  font-size: 0.92rem;
 }
 
 .toolbar-filters {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: 8px;
   align-items: center;
 }
 
 .toolbar-filters__switch {
   display: inline-flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
-  min-height: 52px;
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 0 10px;
+}
+
+.toolbar-filters__search {
+  grid-column: 1 / -1;
 }
 
 .toolbar-filters__switch input {
@@ -167,8 +178,8 @@
   z-index: 2;
   display: grid;
   gap: 4px;
-  min-width: 180px;
-  padding: 8px;
+  width: min(220px, calc(100vw - 28px));
+  padding: 6px;
   border: 1px solid var(--dt-border-strong);
   background: var(--dt-bg-panel-strong);
   box-shadow: var(--dt-shadow-panel);
@@ -183,7 +194,7 @@
 }
 
 .task-list {
-  margin-top: 18px;
+  margin-top: 12px;
   display: grid;
   gap: 8px;
 }
@@ -346,11 +357,24 @@
 }
 
 .empty-state {
-  margin-top: 18px;
-  padding: 24px;
+  margin-top: 12px;
+  padding: 16px;
   border: 1px solid var(--dt-border-soft);
+  border-radius: 10px;
   background: var(--dt-bg-panel);
   color: var(--dt-text-soft);
+}
+
+.empty-state h2 {
+  margin: 0 0 8px;
+  color: var(--dt-text-main);
+  font-size: 1rem;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
 
 .task-drawer {
@@ -414,6 +438,6 @@
   }
 
   .toolbar-filters {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   }
 }
