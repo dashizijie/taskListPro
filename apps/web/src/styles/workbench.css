@@ -572,6 +572,28 @@
   background: rgba(255, 252, 248, 0.72);
 }
 
+.attachment-section__clear {
+  justify-self: start;
+  border: 1px solid rgba(92, 72, 52, 0.18);
+  border-radius: var(--wb-radius-pill);
+  padding: 7px 10px;
+  background: rgba(255, 252, 248, 0.74);
+  color: var(--wb-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.attachment-section__clear:hover {
+  border-color: rgba(138, 61, 43, 0.3);
+  background: rgba(255, 247, 236, 0.96);
+  color: var(--wb-text);
+}
+
 .attachment-section__preview-copy {
   margin: 0;
   color: var(--wb-muted);

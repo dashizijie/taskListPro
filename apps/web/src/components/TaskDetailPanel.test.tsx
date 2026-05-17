@@ -550,6 +550,53 @@ describe("TaskDetailPanel assignment surface", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("clears the selected attachment preview from the detail panel", async () => {
+    const createObjectURL = vi.fn(() => "blob:local-image-preview");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL,
+      revokeObjectURL
+    });
+
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const attachmentInput = await screen.findByLabelText("添加附件");
+    const file = new File(["image"], "截图.webp", { type: "image/webp" });
+
+    fireEvent.change(attachmentInput, {
+      target: {
+        files: [file]
+      }
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "移除本次选择" }));
+
+    expect(screen.queryByText("已选择：截图.webp")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: "附件图片预览：截图.webp" })
+    ).not.toBeInTheDocument();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:local-image-preview");
+  });
+
   it("uses a readable fallback name when pasting an unnamed image file", async () => {
     render(
       <TaskDetailPanel

@@ -122,6 +122,13 @@ export function TaskAttachmentSection({
     void handleAttachmentFile(event.dataTransfer.files?.[0] ?? null);
   }
 
+  function handleClearSelectedAttachment() {
+    revokeFilePreviewUrl();
+    setSelectedAttachment(null);
+    setTextPreview(null);
+    setFilePreviewUrl(null);
+  }
+
   return (
     <section
       className="attachment-section"
@@ -185,6 +192,13 @@ export function TaskAttachmentSection({
           <p className="attachment-section__copy">
             预览方式：{selectedAttachment.previewLabel}
           </p>
+          <button
+            className="attachment-section__clear"
+            type="button"
+            onClick={handleClearSelectedAttachment}
+          >
+            移除本次选择
+          </button>
           <div className="attachment-section__preview">
             {selectedAttachment.previewStrategy === "image" && filePreviewUrl ? (
               <img
