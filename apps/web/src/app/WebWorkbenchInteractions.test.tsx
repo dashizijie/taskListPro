@@ -13,11 +13,17 @@ import { WebWorkbench } from "./WebWorkbench";
 const {
   fetchWorkspaceRoleMock,
   fetchWorkspacesMock,
-  fetchWorkspaceVersionsMock
+  fetchWorkspaceVersionsMock,
+  createWorkspaceVersionMock,
+  renameWorkspaceVersionMock,
+  archiveWorkspaceVersionMock
 } = vi.hoisted(() => ({
   fetchWorkspaceRoleMock: vi.fn(),
   fetchWorkspacesMock: vi.fn(),
-  fetchWorkspaceVersionsMock: vi.fn()
+  fetchWorkspaceVersionsMock: vi.fn(),
+  createWorkspaceVersionMock: vi.fn(),
+  renameWorkspaceVersionMock: vi.fn(),
+  archiveWorkspaceVersionMock: vi.fn()
 }));
 
 vi.mock("../lib/workspaceRoleClient", () => ({
@@ -25,13 +31,13 @@ vi.mock("../lib/workspaceRoleClient", () => ({
 }));
 
 vi.mock("../lib/workspaceAdminClient", () => ({
-  archiveWorkspaceVersion: vi.fn(),
+  archiveWorkspaceVersion: archiveWorkspaceVersionMock,
   createWorkspace: vi.fn(),
-  createWorkspaceVersion: vi.fn(),
+  createWorkspaceVersion: createWorkspaceVersionMock,
   fetchWorkspaceVersions: fetchWorkspaceVersionsMock,
   fetchWorkspaces: fetchWorkspacesMock,
   renameWorkspace: vi.fn(),
-  renameWorkspaceVersion: vi.fn()
+  renameWorkspaceVersion: renameWorkspaceVersionMock
 }));
 
 function createDeferredResponse<T>() {
@@ -103,6 +109,30 @@ describe("WebWorkbench interactions", () => {
       }
     ]);
     fetchWorkspaceVersionsMock.mockResolvedValue([]);
+    createWorkspaceVersionMock.mockResolvedValue({
+      id: "v2",
+      workspaceId: "ws-web",
+      name: "内测版本",
+      archivedAt: null,
+      createdAt: "2026-05-18T08:00:00.000Z",
+      updatedAt: "2026-05-18T08:00:00.000Z"
+    });
+    renameWorkspaceVersionMock.mockResolvedValue({
+      id: "v1",
+      workspaceId: "ws-web",
+      name: "发布验收",
+      archivedAt: null,
+      createdAt: "2026-05-14T08:00:00.000Z",
+      updatedAt: "2026-05-18T08:00:00.000Z"
+    });
+    archiveWorkspaceVersionMock.mockResolvedValue({
+      id: "v1",
+      workspaceId: "ws-web",
+      name: "发布验收",
+      archivedAt: "2026-05-18T08:05:00.000Z",
+      createdAt: "2026-05-14T08:00:00.000Z",
+      updatedAt: "2026-05-18T08:05:00.000Z"
+    });
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -113,7 +143,133 @@ describe("WebWorkbench interactions", () => {
     fetchWorkspaceRoleMock.mockReset();
     fetchWorkspacesMock.mockReset();
     fetchWorkspaceVersionsMock.mockReset();
+    createWorkspaceVersionMock.mockReset();
+    renameWorkspaceVersionMock.mockReset();
+    archiveWorkspaceVersionMock.mockReset();
     localStorage.clear();
+  });
+
+  it("shows the current workspace and local member name in the topbar", async () => {
+    localStorage.setItem(
+      "tasklist.web.workspaceIdentity",
+      JSON.stringify({
+        currentWorkspaceId: "ws-web",
+        currentMemberName: "Alex",
+        adminWorkspaceIds: ["ws-web"]
+      })
+    );
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-identity",
+          tasks: []
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
+
+    render(<WebWorkbench />);
+
+    const banner = screen.getByRole("banner", { name: "浏览器任务工作台" });
+
+    await waitFor(() => {
+      expect(within(banner).getByText("浏览器工作区 / Alex")).toBeInTheDocument();
+    });
+  });
+
+  it("lets local admins create, rename, and archive workspace versions from the drawer", async () => {
+    localStorage.setItem(
+      "tasklist.web.workspaceIdentity",
+      JSON.stringify({
+        currentWorkspaceId: "ws-web",
+        currentMemberName: "Alex",
+        adminWorkspaceIds: ["ws-web"]
+      })
+    );
+    fetchWorkspaceVersionsMock.mockResolvedValue([
+      {
+        id: "v1",
+        workspaceId: "ws-web",
+        name: "发布看板",
+        archivedAt: null,
+        createdAt: "2026-05-14T08:00:00.000Z",
+        updatedAt: "2026-05-14T08:00:00.000Z"
+      }
+    ]);
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-admin-version",
+          tasks: []
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          targets: []
+        })
+      });
+
+    render(<WebWorkbench />);
+
+    await screen.findByText("浏览器工作区 / Alex");
+
+    fireEvent.click(screen.getByRole("button", { name: "工作区管理" }));
+
+    const versionRow = screen.getByRole("group", { name: "发布看板 版本管理" });
+    const versionNameInput = within(versionRow).getByLabelText("版本名称");
+
+    fireEvent.change(versionNameInput, {
+      target: { value: "发布验收" }
+    });
+    await waitFor(() => {
+      expect(versionNameInput).toHaveValue("发布验收");
+    });
+    fireEvent.click(within(versionRow).getByRole("button", { name: "重命名" }));
+
+    await waitFor(() => {
+      expect(renameWorkspaceVersionMock).toHaveBeenCalledWith(
+        undefined,
+        "ws-web",
+        "v1",
+        "发布验收"
+      );
+    });
+
+    const renamedVersionRow = screen.getByRole("group", { name: "发布验收 版本管理" });
+
+    fireEvent.click(within(renamedVersionRow).getByRole("button", { name: "归档" }));
+
+    await waitFor(() => {
+      expect(archiveWorkspaceVersionMock).toHaveBeenCalledWith(
+        undefined,
+        "ws-web",
+        "v1"
+      );
+    });
+
+    fireEvent.change(screen.getByLabelText("新增版本名称"), {
+      target: { value: "内测版本" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "新增版本" }));
+
+    await waitFor(() => {
+      expect(createWorkspaceVersionMock).toHaveBeenCalledWith(
+        undefined,
+        "ws-web",
+        "内测版本"
+      );
+    });
   });
 
   it("updates the detail panel when a task is selected", async () => {

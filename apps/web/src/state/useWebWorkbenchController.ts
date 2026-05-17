@@ -358,7 +358,17 @@ export function useWebWorkbenchController() {
           return;
         }
 
-        setWorkspaces(nextWorkspaces);
+        setWorkspaces((currentWorkspaces) => {
+          const fetchedWorkspaceIds = new Set(
+            nextWorkspaces.map((workspace) => workspace.id)
+          );
+          return [
+            ...nextWorkspaces,
+            ...currentWorkspaces.filter(
+              (workspace) => !fetchedWorkspaceIds.has(workspace.id)
+            )
+          ];
+        });
         setWorkspaceVersions(nextVersions);
       } catch {
         if (cancelled) {
