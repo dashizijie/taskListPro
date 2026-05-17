@@ -373,6 +373,7 @@ describe("TaskDetailPanel assignment surface", () => {
 
     expect(screen.getByText("暂不支持该附件类型")).toBeInTheDocument();
     expect(screen.getByText("已选择：归档包.zip")).toBeInTheDocument();
+    expect(screen.getByText("该类型暂不提供页内预览，请等待下载通道接入。")).toBeInTheDocument();
   });
 
   it("shows the attachment status when dropping a supported file on the attachment area", async () => {
@@ -410,6 +411,7 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
     expect(screen.getByText("已选择：同步计划.md")).toBeInTheDocument();
     expect(screen.getByText("预览方式：文本预览")).toBeInTheDocument();
+    expect(screen.getByText("文本预览将在文件读取接入后显示。")).toBeInTheDocument();
   });
 
   it("shows the attachment status when pasting a supported file into the selected task", async () => {
@@ -444,6 +446,7 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
     expect(screen.getByText("已选择：截图.webp")).toBeInTheDocument();
     expect(screen.getByText("预览方式：图片预览")).toBeInTheDocument();
+    expect(screen.getByText("图片预览将在附件上传接入后显示。")).toBeInTheDocument();
   });
 
   it("uses a readable fallback name when pasting an unnamed image file", async () => {
