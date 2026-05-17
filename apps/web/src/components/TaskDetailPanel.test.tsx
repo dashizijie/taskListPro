@@ -409,6 +409,7 @@ describe("TaskDetailPanel assignment surface", () => {
 
     expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
     expect(screen.getByText("已选择：同步计划.md")).toBeInTheDocument();
+    expect(screen.getByText("预览方式：文本预览")).toBeInTheDocument();
   });
 
   it("shows the attachment status when pasting a supported file into the selected task", async () => {
@@ -442,6 +443,7 @@ describe("TaskDetailPanel assignment surface", () => {
 
     expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
     expect(screen.getByText("已选择：截图.webp")).toBeInTheDocument();
+    expect(screen.getByText("预览方式：图片预览")).toBeInTheDocument();
   });
 
   it("uses a readable fallback name when pasting an unnamed image file", async () => {

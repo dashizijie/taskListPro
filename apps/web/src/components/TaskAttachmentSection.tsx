@@ -128,6 +128,9 @@ export function TaskAttachmentSection({
         <div className="attachment-section__notice" role="status">
           <p className="attachment-section__count">{selectedAttachment.message}</p>
           <p className="attachment-section__copy">已选择：{selectedAttachment.name}</p>
+          <p className="attachment-section__copy">
+            预览方式：{selectedAttachment.previewLabel}
+          </p>
         </div>
       ) : null}
     </section>

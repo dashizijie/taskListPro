@@ -59,6 +59,8 @@ const OFFICE_ATTACHMENT_EXTENSIONS = new Set([
 export interface SelectedAttachment {
   name: string;
   message: string;
+  previewLabel: string;
+  previewStrategy: AttachmentPreviewStrategy;
 }
 
 function getAttachmentExtension(fileName: string) {
@@ -93,14 +95,32 @@ function getAttachmentDisplayName(file: File, extension: string) {
   return "粘贴文件";
 }
 
+function getAttachmentPreviewLabel(strategy: AttachmentPreviewStrategy) {
+  switch (strategy) {
+    case "image":
+      return "图片预览";
+    case "pdf":
+      return "PDF 预览";
+    case "text":
+      return "文本预览";
+    case "office":
+      return "在线查看";
+    case "download":
+      return "下载";
+  }
+}
+
 export function createSelectedAttachment(file: File): SelectedAttachment {
   const extension = getAttachmentExtensionFromFile(file);
+  const previewStrategy = getAttachmentPreviewStrategy(file);
 
   return {
     name: getAttachmentDisplayName(file, extension),
     message: SUPPORTED_ATTACHMENT_EXTENSIONS.has(extension)
       ? "附件上传暂未接入当前通道"
-      : "暂不支持该附件类型"
+      : "暂不支持该附件类型",
+    previewLabel: getAttachmentPreviewLabel(previewStrategy),
+    previewStrategy
   };
 }
 

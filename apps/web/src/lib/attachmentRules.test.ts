@@ -18,7 +18,9 @@ describe("attachmentRules", () => {
 
     expect(createSelectedAttachment(file)).toEqual({
       name: "粘贴图片.png",
-      message: "附件上传暂未接入当前通道"
+      message: "附件上传暂未接入当前通道",
+      previewLabel: "图片预览",
+      previewStrategy: "image"
     });
   });
 
@@ -29,7 +31,9 @@ describe("attachmentRules", () => {
 
     expect(createSelectedAttachment(file)).toEqual({
       name: "归档包.zip",
-      message: "暂不支持该附件类型"
+      message: "暂不支持该附件类型",
+      previewLabel: "下载",
+      previewStrategy: "download"
     });
   });
 
