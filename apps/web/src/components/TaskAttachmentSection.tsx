@@ -1,4 +1,4 @@
-import { type DragEvent, useEffect, useRef, useState } from "react";
+import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import {
   ATTACHMENT_ACCEPT_VALUE,
@@ -44,7 +44,7 @@ export function TaskAttachmentSection({
   const previewRequestIdRef = useRef(0);
   const filePreviewUrlRef = useRef<string | null>(null);
 
-  async function handleAttachmentFile(file: File | null) {
+  const handleAttachmentFile = useCallback(async (file: File | null) => {
     const previewRequestId = previewRequestIdRef.current + 1;
     previewRequestIdRef.current = previewRequestId;
     revokeFilePreviewUrl();
@@ -98,7 +98,7 @@ export function TaskAttachmentSection({
         });
       }
     }
-  }
+  }, [onAttachFile]);
 
   useEffect(() => {
     function handleAttachmentPaste(event: ClipboardEvent) {
@@ -121,7 +121,7 @@ export function TaskAttachmentSection({
     return () => {
       window.removeEventListener("paste", handleAttachmentPaste);
     };
-  }, []);
+  }, [handleAttachmentFile]);
 
   useEffect(() => {
     return () => {

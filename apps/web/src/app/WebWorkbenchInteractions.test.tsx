@@ -161,6 +161,94 @@ describe("WebWorkbench interactions", () => {
     expect(within(detailPanel).getByText("尚未同步任何附件")).toBeInTheDocument();
   });
 
+  it("adds pasted attachments to the currently selected task", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          cursor: "cursor-attachment",
+          tasks: [
+            {
+              id: "task-1",
+              workspaceId: "ws-web",
+              title: "先加载的任务",
+              priority: "A",
+              status: "doing",
+              pinned: false,
+              sortIndex: 10,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-14T08:00:00.000Z"
+            },
+            {
+              id: "task-2",
+              workspaceId: "ws-web",
+              title: "当前选中的任务",
+              priority: "B",
+              status: "todo",
+              pinned: false,
+              sortIndex: 20,
+              assigneeId: null,
+              assigneeName: null,
+              versionId: null,
+              versionName: null,
+              attachmentCount: 0,
+              hasAlert: false,
+              updatedAt: "2026-05-15T08:00:00.000Z"
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ workspaceId: "ws-web", targets: [] })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          accepted: ["task-2"],
+          cursor: "cursor-attachment-updated"
+        })
+      });
+
+    render(<WebWorkbench />);
+
+    await waitFor(() => {
+      expect(getTaskSelectButton("task-2")).toBeInTheDocument();
+    });
+
+    fireEvent.click(getTaskSelectButton("task-2"));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "当前选中的任务" })
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.paste(window, {
+      clipboardData: {
+        files: [new File(["# paste"], "粘贴附件.md", { type: "text/markdown" })]
+      }
+    });
+
+    await waitFor(() => {
+      expect(within(getTaskRow("task-2")).getByText(/1 个附件/)).toBeInTheDocument();
+    });
+
+    const detailPanel = screen.getByRole("complementary", { name: "任务详情" });
+    expect(within(detailPanel).getByText("1 个已关联文件")).toBeInTheDocument();
+    expect(within(getTaskRow("task-1")).getByText(/0 个附件/)).toBeInTheDocument();
+
+    const upsertBody = JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body));
+    expect(upsertBody.messages[0].entityId).toBe("task-2");
+    expect(upsertBody.messages[0].payload.attachmentCount).toBe(1);
+  });
+
   it("renders long task titles as readable adaptive rows", async () => {
     const longTitle =
       "这是一条很长的任务标题，用来验证 Web 任务列表 item 会根据内容自然增高，而不是把标题挤压成固定高度";
