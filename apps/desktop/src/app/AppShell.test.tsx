@@ -62,4 +62,22 @@ describe("AppShell", () => {
 
     expect(screen.queryByRole("menu", { name: "版本筛选" })).not.toBeInTheDocument();
   });
+
+  it("closes the task details dialog with Escape", async () => {
+    render(<AppShell />);
+
+    fireEvent.change(screen.getByLabelText("快速录入"), {
+      target: { value: "验证详情快捷关闭" }
+    });
+    fireEvent.submit(screen.getByLabelText("快速录入").closest("form") as HTMLFormElement);
+    await screen.findByDisplayValue("验证详情快捷关闭");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "添加附件" })[0]);
+
+    expect(screen.getByRole("dialog", { name: "任务详情" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog", { name: "任务详情" })).not.toBeInTheDocument();
+  });
 });

@@ -82,6 +82,11 @@ export function AppShell() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && drawerOpen) {
+        setDrawerOpen(false);
+        return;
+      }
+
       const target = event.target;
       const isInputTarget =
         target instanceof HTMLInputElement ||
@@ -103,7 +108,7 @@ export function AppShell() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [drawerOpen]);
 
   const state = controller.state;
   const currentAssigneeId =

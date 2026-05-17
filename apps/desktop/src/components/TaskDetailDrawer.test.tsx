@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { TaskDetailDrawer } from "./TaskDetailDrawer";
 
@@ -29,7 +29,7 @@ describe("TaskDetailDrawer", () => {
     );
 
     expect(
-      screen.getByRole("complementary", { name: "任务详情" })
+      screen.getByRole("dialog", { name: "任务详情" })
     ).toBeInTheDocument();
     expect(screen.getByText("附件")).toBeInTheDocument();
     expect(screen.getByText("分配")).toBeInTheDocument();
@@ -62,5 +62,40 @@ describe("TaskDetailDrawer", () => {
     );
 
     expect(screen.getByText("当前账号")).toBeInTheDocument();
+  });
+
+  it("calls onClose when the header close button is clicked", () => {
+    const handleClose = vi.fn();
+
+    render(
+      <TaskDetailDrawer
+        isOpen
+        task={{
+          id: "task-3",
+          workspaceId: "ws-desktop",
+          title: "关闭详情面板",
+          priority: "B",
+          status: "todo",
+          pinned: false,
+          sortIndex: 0,
+          assigneeId: null,
+          assigneeName: null,
+          versionId: null,
+          versionName: null,
+          attachmentCount: 1,
+          hasAlert: true,
+          updatedAt: "2026-05-14T10:00:00.000Z"
+        }}
+        onClose={handleClose}
+      />
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "任务详情" });
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "关闭任务详情" })
+    );
+
+    expect(handleClose).toHaveBeenCalledOnce();
   });
 });
