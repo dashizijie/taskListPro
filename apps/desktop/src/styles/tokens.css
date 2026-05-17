@@ -1,15 +1,20 @@
 :root {
   color-scheme: light;
-  --dt-bg-canvas: #eaf0ec;
-  --dt-bg-panel: #fbfdfb;
-  --dt-bg-panel-strong: #f2f7f4;
-  --dt-border-strong: #bccbc5;
-  --dt-border-soft: #d8e2de;
-  --dt-text-main: #1f2d29;
-  --dt-text-soft: #63736d;
-  --dt-accent: #426f6a;
-  --dt-accent-success: #438767;
-  --dt-accent-warning: #b07a2f;
-  --dt-accent-danger: #b45a4d;
-  --dt-shadow-panel: 0 10px 26px rgba(31, 45, 41, 0.08);
+  --dt-bg-canvas: #edf4f1;
+  --dt-bg-panel: #fbfdfc;
+  --dt-bg-panel-strong: #ffffff;
+  --dt-bg-panel-muted: #f4f8f6;
+  --dt-border-strong: #b8cac3;
+  --dt-border-soft: #d6e3de;
+  --dt-text-main: #172421;
+  --dt-text-soft: #5e6f69;
+  --dt-text-muted: #7d8d87;
+  --dt-accent: #0d756d;
+  --dt-accent-soft: #d9eee9;
+  --dt-accent-success: #22845f;
+  --dt-accent-warning: #a56416;
+  --dt-accent-danger: #b8453c;
+  --dt-ring: rgba(13, 117, 109, 0.24);
+  --dt-shadow-panel: 0 8px 24px rgba(23, 36, 33, 0.07);
+  --dt-shadow-popover: 0 18px 44px rgba(23, 36, 33, 0.16);
 }
