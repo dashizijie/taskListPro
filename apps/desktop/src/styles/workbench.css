@@ -1,24 +1,21 @@
 .workbench {
   min-height: 100vh;
-  padding: 18px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 140px),
-    radial-gradient(circle at top left, rgba(136, 165, 255, 0.08), transparent 24%),
-    var(--dt-bg-canvas);
+  padding: 12px;
+  background: var(--dt-bg-canvas);
   color: var(--dt-text-main);
 }
 
 .workbench__topbar {
   display: grid;
-  grid-template-columns: 220px minmax(320px, 1fr) auto;
-  gap: 12px;
+  grid-template-columns: 1fr;
+  gap: 8px;
   align-items: stretch;
 }
 
 .workbench__body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 18px;
+  grid-template-columns: 1fr;
+  gap: 12px;
   align-items: start;
 }
 
@@ -98,11 +95,8 @@
   padding: 10px 12px;
   border: 1px solid var(--dt-border-strong);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent),
     var(--dt-bg-panel-strong);
-  box-shadow:
-    0 14px 30px rgba(0, 0, 0, 0.35),
-    var(--dt-shadow-panel);
+  box-shadow: var(--dt-shadow-panel);
 }
 
 .status-hover-card__row {
@@ -141,8 +135,8 @@
 
 .toolbar-filters {
   display: grid;
-  grid-template-columns: auto 160px 220px;
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 8px;
   align-items: center;
 }
 
@@ -196,21 +190,18 @@
 
 .task-row {
   display: grid;
-  grid-template-columns: 10px minmax(260px, 1.6fr) 96px 120px 52px 110px auto;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 14px;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  padding: 12px;
   border: 1px solid var(--dt-border-soft);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent),
-    var(--dt-bg-panel);
+  border-radius: 10px;
+  background: var(--dt-bg-panel);
 }
 
 .task-row--selected {
   border-color: var(--dt-border-strong);
-  background:
-    linear-gradient(180deg, rgba(136, 165, 255, 0.06), transparent),
-    var(--dt-bg-panel-strong);
+  background: var(--dt-bg-panel-strong);
 }
 
 .task-row__priority {
@@ -238,18 +229,25 @@
 
 .task-row__title {
   width: 100%;
+  min-width: 0;
   padding: 0;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--dt-text-main);
   font-size: 0.95rem;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .task-row__status,
 .task-row__assignee,
 .task-row__attachments,
-.task-row__version,
+.task-row__version {
+  display: none;
+}
+
 .task-row__alert {
   color: var(--dt-text-soft);
   font-size: 0.8rem;
@@ -263,9 +261,11 @@
 }
 
 .task-action-strip {
-  display: inline-flex;
+  display: flex;
+  grid-column: 2 / -1;
+  justify-self: stretch;
+  flex-wrap: wrap;
   gap: 6px;
-  justify-self: end;
   align-items: start;
 }
 
@@ -289,12 +289,8 @@
   width: 220px;
   padding: 8px;
   border: 1px solid var(--dt-border-strong);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent),
-    var(--dt-bg-panel-strong);
-  box-shadow:
-    0 16px 28px rgba(0, 0, 0, 0.35),
-    var(--dt-shadow-panel);
+  background: var(--dt-bg-panel-strong);
+  box-shadow: var(--dt-shadow-panel);
 }
 
 .assignment-popover__header {
@@ -326,7 +322,7 @@
   min-height: 34px;
   padding: 0 10px;
   border: 1px solid var(--dt-border-soft);
-  background: rgba(11, 15, 19, 0.92);
+  background: var(--dt-bg-panel);
   color: var(--dt-text-main);
   text-align: left;
 }
@@ -334,8 +330,8 @@
 .assignment-popover__option--active {
   border-color: var(--dt-border-strong);
   background:
-    linear-gradient(90deg, rgba(136, 165, 255, 0.12), transparent 72%),
-    rgba(11, 15, 19, 0.98);
+    linear-gradient(90deg, rgba(66, 111, 106, 0.12), transparent 72%),
+    var(--dt-bg-panel-strong);
 }
 
 .assignment-popover__name,
@@ -361,9 +357,7 @@
   margin-top: 18px;
   padding: 18px;
   border: 1px solid var(--dt-border-strong);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent),
-    var(--dt-bg-panel-strong);
+  background: var(--dt-bg-panel-strong);
 }
 
 .task-drawer__header {
@@ -410,7 +404,7 @@
   color: var(--dt-text-main);
 }
 
-@media (max-width: 1080px) {
+@media (min-width: 501px) {
   .workbench__topbar {
     grid-template-columns: 1fr;
   }
@@ -421,15 +415,5 @@
 
   .toolbar-filters {
     grid-template-columns: 1fr;
-  }
-
-  .task-row {
-    grid-template-columns: 10px minmax(0, 1fr);
-  }
-
-  .task-action-strip {
-    justify-self: start;
-    grid-column: 2;
-    flex-wrap: wrap;
   }
 }

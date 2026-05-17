@@ -48,7 +48,7 @@ export function TaskRow({
 
   return (
     <article
-      className={`task-row${isSelected ? " task-row--selected" : ""}`}
+      className={`task-row task-row--compact${isSelected ? " task-row--selected" : ""}`}
       onClick={() => onSelect(task.id)}
     >
       <div

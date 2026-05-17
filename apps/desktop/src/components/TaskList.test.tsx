@@ -167,4 +167,36 @@ describe("TaskList", () => {
     expect(selectedRow).not.toBeNull();
     expect(within(selectedRow as HTMLElement).getByText("Mina")).toBeInTheDocument();
   });
+
+  it("keeps long titles readable in the small-window row layout", () => {
+    const longTitle =
+      "这是一条很长的桌面端任务标题，用来验证小窗模式下任务行可以换行显示，不会依赖全屏宽度";
+
+    render(
+      <TaskList
+        selectedTaskId="task-long"
+        tasks={[
+          {
+            ...tasks[0],
+            id: "task-long",
+            title: longTitle
+          }
+        ]}
+        onOpenDrawer={() => {}}
+        onSelect={() => {}}
+        onTitleChange={() => {}}
+        assignmentTargets={assignmentTargets}
+        assignmentDirectoryState="idle"
+        onAssignTask={() => {}}
+        onClearTaskAssignee={() => {}}
+      />
+    );
+
+    const input = screen.getByDisplayValue(longTitle);
+    const row = input.closest("article");
+
+    expect(row).not.toBeNull();
+    expect(row).toHaveClass("task-row--compact");
+    expect(input).toHaveClass("task-row__title");
+  });
 });
