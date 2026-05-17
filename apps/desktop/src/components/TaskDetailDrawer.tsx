@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { TaskRecord } from "../domain/types";
 import { formatAssigneeName } from "@tasklist/core";
 
@@ -12,18 +13,20 @@ export function TaskDetailDrawer({
   task,
   onClose
 }: TaskDetailDrawerProps) {
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen && task) {
+      closeButtonRef.current?.focus();
+    }
+  }, [isOpen, task]);
+
   if (!isOpen || !task) {
     return null;
   }
 
   return (
     <div className="task-drawer-layer">
-      <button
-        type="button"
-        aria-label="关闭详情背景"
-        className="task-drawer__backdrop"
-        onClick={onClose}
-      />
       <aside
         aria-label="任务详情"
         aria-modal={false}
@@ -33,6 +36,7 @@ export function TaskDetailDrawer({
         <header className="task-drawer__header">
           <h2 className="task-drawer__title">{task.title}</h2>
           <button
+            ref={closeButtonRef}
             type="button"
             aria-label="关闭任务详情"
             className="task-drawer__close"
@@ -64,6 +68,13 @@ export function TaskDetailDrawer({
           </section>
         </div>
       </aside>
+      <button
+        type="button"
+        aria-hidden="true"
+        tabIndex={-1}
+        className="task-drawer__backdrop"
+        onClick={onClose}
+      />
     </div>
   );
 }

@@ -87,6 +87,10 @@ export function AppShell() {
         return;
       }
 
+      if (drawerOpen) {
+        return;
+      }
+
       const target = event.target;
       const isInputTarget =
         target instanceof HTMLInputElement ||

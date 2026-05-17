@@ -1,7 +1,23 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { AppShell } from "./AppShell";
+
+async function createTaskAndOpenDetails(title: string) {
+  fireEvent.change(screen.getByLabelText("快速录入"), {
+    target: { value: title }
+  });
+  fireEvent.submit(screen.getByLabelText("快速录入").closest("form") as HTMLFormElement);
+
+  const titleInput = await screen.findByDisplayValue(title);
+  const selectedRow = titleInput.closest("article");
+
+  expect(selectedRow).not.toBeNull();
+
+  fireEvent.click(
+    within(selectedRow as HTMLElement).getByRole("button", { name: "添加附件" })
+  );
+}
 
 describe("AppShell", () => {
   it("renders the top-level workbench controls and a runtime sync label", () => {
@@ -66,18 +82,24 @@ describe("AppShell", () => {
   it("closes the task details dialog with Escape", async () => {
     render(<AppShell />);
 
-    fireEvent.change(screen.getByLabelText("快速录入"), {
-      target: { value: "验证详情快捷关闭" }
-    });
-    fireEvent.submit(screen.getByLabelText("快速录入").closest("form") as HTMLFormElement);
-    await screen.findByDisplayValue("验证详情快捷关闭");
-
-    fireEvent.click(screen.getAllByRole("button", { name: "添加附件" })[0]);
+    await createTaskAndOpenDetails("验证详情快捷关闭");
 
     expect(screen.getByRole("dialog", { name: "任务详情" })).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "Escape" });
 
     expect(screen.queryByRole("dialog", { name: "任务详情" })).not.toBeInTheDocument();
+  });
+
+  it("does not focus quick entry with N while the task details dialog is open", async () => {
+    render(<AppShell />);
+
+    await createTaskAndOpenDetails("验证详情打开时禁用快捷键");
+
+    expect(screen.getByRole("dialog", { name: "任务详情" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "n" });
+
+    expect(screen.getByLabelText("快速录入")).not.toHaveFocus();
   });
 });

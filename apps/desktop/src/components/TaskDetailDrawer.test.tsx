@@ -98,4 +98,33 @@ describe("TaskDetailDrawer", () => {
 
     expect(handleClose).toHaveBeenCalledOnce();
   });
+
+  it("moves focus to the close button when opened", () => {
+    render(
+      <TaskDetailDrawer
+        isOpen
+        task={{
+          id: "task-4",
+          workspaceId: "ws-desktop",
+          title: "聚焦详情关闭按钮",
+          priority: "A",
+          status: "doing",
+          pinned: false,
+          sortIndex: 0,
+          assigneeId: "me",
+          assigneeName: "当前账号",
+          versionId: null,
+          versionName: null,
+          attachmentCount: 0,
+          hasAlert: false,
+          updatedAt: "2026-05-14T10:00:00.000Z"
+        }}
+        onClose={() => {}}
+      />
+    );
+
+    expect(
+      screen.getByRole("button", { name: "关闭任务详情" })
+    ).toHaveFocus();
+  });
 });
