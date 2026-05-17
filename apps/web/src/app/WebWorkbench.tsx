@@ -98,6 +98,9 @@ export function WebWorkbench() {
         syncMessage={controller.syncMessage}
         taskCount={controller.taskCount}
         totalTaskCount={controller.totalTaskCount}
+        currentWorkspaceRole={controller.currentWorkspaceRole}
+        workspaceRoleState={controller.workspaceRoleState}
+        canManageWorkspace={controller.canManageWorkspace}
         onRequestTaskComposer={focusTaskComposer}
       />
 

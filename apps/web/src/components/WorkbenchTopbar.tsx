@@ -1,3 +1,5 @@
+import { workspaceRoleLabels, type WorkspaceRole } from "@tasklist/core";
+
 import { SyncStatusIndicator } from "./SyncStatusIndicator";
 import type { SyncStatus } from "../state/useWebWorkbenchController";
 
@@ -7,6 +9,9 @@ interface WorkbenchTopbarProps {
   syncMessage: string;
   taskCount: number;
   totalTaskCount: number;
+  currentWorkspaceRole: WorkspaceRole | null;
+  workspaceRoleState: "role-loading" | "role-ready" | "role-error";
+  canManageWorkspace: boolean;
   onRequestTaskComposer: () => void;
 }
 
@@ -16,8 +21,18 @@ export function WorkbenchTopbar({
   syncMessage,
   taskCount,
   totalTaskCount,
+  currentWorkspaceRole,
+  workspaceRoleState,
+  canManageWorkspace,
   onRequestTaskComposer
 }: WorkbenchTopbarProps) {
+  const roleLabel =
+    workspaceRoleState === "role-loading"
+      ? "权限加载中"
+      : currentWorkspaceRole
+        ? workspaceRoleLabels[currentWorkspaceRole]
+        : "权限未知";
+
   return (
     <header className="topbar" role="banner" aria-label="浏览器任务工作台">
       <div className="topbar__intro">
@@ -37,6 +52,19 @@ export function WorkbenchTopbar({
         </div>
 
         <div className="topbar__actions">
+          <span className={`topbar__role topbar__role--${workspaceRoleState}`}>
+            {roleLabel}
+          </span>
+          <button
+            type="button"
+            className="topbar__action topbar__action--management"
+            disabled={!canManageWorkspace}
+            aria-label={
+              canManageWorkspace ? "工作区管理" : "工作区管理，需要管理员权限"
+            }
+          >
+            工作区管理
+          </button>
           <button
             type="button"
             className="topbar__action"

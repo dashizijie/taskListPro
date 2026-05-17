@@ -78,6 +78,13 @@ describe("WebWorkbench", () => {
           workspaceId: "ws-web",
           targets: []
         })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          role: "admin"
+        })
       });
 
     render(<WebWorkbench />);
@@ -171,6 +178,13 @@ describe("WebWorkbench", () => {
           workspaceId: "ws-web",
           targets: []
         })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          role: "admin"
+        })
       });
 
     render(<WebWorkbench />);
@@ -228,6 +242,13 @@ describe("WebWorkbench", () => {
           workspaceId: "ws-web",
           targets: []
         })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          role: "admin"
+        })
       });
 
     const { container } = render(<App />);
@@ -269,6 +290,62 @@ describe("WebWorkbench", () => {
         }
       )
     ).toHaveLength(1);
+  });
+
+  it("shows admin role awareness and the management entry in the compact topbar", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ workspaceId: "ws-web", cursor: "cursor-1", tasks: [] })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ workspaceId: "ws-web", targets: [] })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ workspaceId: "ws-web", role: "admin" })
+      });
+
+    render(<WebWorkbench />);
+
+    const banner = screen.getByRole("banner", { name: "浏览器任务工作台" });
+
+    await waitFor(() => {
+      expect(within(banner).getByText("管理员")).toBeInTheDocument();
+    });
+
+    expect(
+      within(banner).getByRole("button", { name: "工作区管理" })
+    ).toBeEnabled();
+  });
+
+  it("disables workspace management for member role", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ workspaceId: "ws-web", cursor: "cursor-1", tasks: [] })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ workspaceId: "ws-web", targets: [] })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ workspaceId: "ws-web", role: "member" })
+      });
+
+    render(<WebWorkbench />);
+
+    const banner = screen.getByRole("banner", { name: "浏览器任务工作台" });
+
+    await waitFor(() => {
+      expect(within(banner).getByText("成员")).toBeInTheDocument();
+    });
+
+    expect(
+      within(banner).getByRole("button", { name: "工作区管理，需要管理员权限" })
+    ).toBeDisabled();
   });
 
   it("selects a task and preserves the empty detail rail copy", async () => {
@@ -319,6 +396,13 @@ describe("WebWorkbench", () => {
         json: async () => ({
           workspaceId: "ws-web",
           targets: []
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          role: "admin"
         })
       });
 
@@ -402,6 +486,13 @@ describe("WebWorkbench", () => {
         json: async () => ({
           workspaceId: "ws-web",
           targets: []
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          workspaceId: "ws-web",
+          role: "admin"
         })
       });
 
