@@ -419,6 +419,44 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText(/第一步：确认任务状态/)).toBeInTheDocument();
   });
 
+  it("shows a truncation hint for long local text previews", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const attachmentInput = await screen.findByLabelText("添加附件");
+    const file = new File([`${"甲".repeat(1000)}尾部内容`], "长记录.txt", {
+      type: "text/plain"
+    });
+
+    fireEvent.change(attachmentInput, {
+      target: {
+        files: [file]
+      }
+    });
+
+    expect(
+      await screen.findByText("文本内容较长，已截断显示前 1000 个字符。")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/尾部内容/)).not.toBeInTheDocument();
+  });
+
   it("shows the attachment status when pasting a supported file into the selected task", async () => {
     render(
       <TaskDetailPanel

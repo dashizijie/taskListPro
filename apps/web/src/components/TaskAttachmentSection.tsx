@@ -10,6 +10,11 @@ interface TaskAttachmentSectionProps {
   attachmentCount: number;
 }
 
+interface TextPreviewState {
+  content: string;
+  truncated: boolean;
+}
+
 const TEXT_PREVIEW_LIMIT = 1000;
 
 function isEditableEventTarget(target: EventTarget | null) {
@@ -27,7 +32,7 @@ export function TaskAttachmentSection({
   const [selectedAttachment, setSelectedAttachment] =
     useState<SelectedAttachment | null>(null);
   const [isDraggingAttachment, setIsDraggingAttachment] = useState(false);
-  const [textPreview, setTextPreview] = useState<string | null>(null);
+  const [textPreview, setTextPreview] = useState<TextPreviewState | null>(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
   const previewRequestIdRef = useRef(0);
   const filePreviewUrlRef = useRef<string | null>(null);
@@ -73,7 +78,10 @@ export function TaskAttachmentSection({
       setTextPreview(getTextPreviewContent(text));
     } catch {
       if (previewRequestIdRef.current === previewRequestId) {
-        setTextPreview("文本预览读取失败。");
+        setTextPreview({
+          content: "文本预览读取失败。",
+          truncated: false
+        });
       }
     }
   }
@@ -215,7 +223,14 @@ export function TaskAttachmentSection({
             ) : selectedAttachment.previewStrategy === "text" && textPreview !== null ? (
               <>
                 <p className="attachment-section__preview-label">文本预览内容</p>
-                <pre className="attachment-section__preview-text">{textPreview}</pre>
+                {textPreview.truncated ? (
+                  <p className="attachment-section__preview-hint">
+                    文本内容较长，已截断显示前 1000 个字符。
+                  </p>
+                ) : null}
+                <pre className="attachment-section__preview-text">
+                  {textPreview.content}
+                </pre>
               </>
             ) : (
               <p className="attachment-section__preview-copy">
@@ -245,16 +260,25 @@ function canUseLocalObjectPreview(attachment: SelectedAttachment) {
   return attachment.previewStrategy === "image" || attachment.previewStrategy === "pdf";
 }
 
-function getTextPreviewContent(text: string) {
+function getTextPreviewContent(text: string): TextPreviewState {
   if (text.length === 0) {
-    return "文本文件为空。";
+    return {
+      content: "文本文件为空。",
+      truncated: false
+    };
   }
 
   if (text.length <= TEXT_PREVIEW_LIMIT) {
-    return text;
+    return {
+      content: text,
+      truncated: false
+    };
   }
 
-  return `${text.slice(0, TEXT_PREVIEW_LIMIT)}...`;
+  return {
+    content: `${text.slice(0, TEXT_PREVIEW_LIMIT)}...`,
+    truncated: true
+  };
 }
 
 async function readAttachmentText(file: File) {
