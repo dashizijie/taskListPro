@@ -1,4 +1,4 @@
-import { type DragEvent, useState } from "react";
+import { type DragEvent, useEffect, useState } from "react";
 
 interface TaskAttachmentSectionProps {
   attachmentCount: number;
@@ -53,6 +53,15 @@ function createSelectedAttachment(file: File): SelectedAttachment {
   };
 }
 
+function isEditableEventTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  );
+}
+
 export function TaskAttachmentSection({
   attachmentCount
 }: TaskAttachmentSectionProps) {
@@ -63,6 +72,29 @@ export function TaskAttachmentSection({
   function handleAttachmentFile(file: File | null) {
     setSelectedAttachment(file ? createSelectedAttachment(file) : null);
   }
+
+  useEffect(() => {
+    function handleAttachmentPaste(event: ClipboardEvent) {
+      if (isEditableEventTarget(event.target)) {
+        return;
+      }
+
+      const file = event.clipboardData?.files?.[0] ?? null;
+
+      if (!file) {
+        return;
+      }
+
+      event.preventDefault();
+      handleAttachmentFile(file);
+    }
+
+    window.addEventListener("paste", handleAttachmentPaste);
+
+    return () => {
+      window.removeEventListener("paste", handleAttachmentPaste);
+    };
+  }, []);
 
   function handleAttachmentDrag(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault();
@@ -123,7 +155,7 @@ export function TaskAttachmentSection({
       >
         <span className="attachment-section__upload-label">添加附件</span>
         <span className="attachment-section__copy">
-          点击选择，或拖拽文件到这里。
+          点击选择、拖拽到这里，或直接粘贴文件。
         </span>
         <input
           type="file"

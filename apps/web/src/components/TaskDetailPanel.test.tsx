@@ -410,4 +410,71 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
     expect(screen.getByText("已选择：同步计划.md")).toBeInTheDocument();
   });
+
+  it("shows the attachment status when pasting a supported file into the selected task", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const file = new File(["image"], "截图.webp", { type: "image/webp" });
+
+    fireEvent.paste(window, {
+      clipboardData: {
+        files: [file]
+      }
+    });
+
+    expect(screen.getByText("附件上传暂未接入当前通道")).toBeInTheDocument();
+    expect(screen.getByText("已选择：截图.webp")).toBeInTheDocument();
+  });
+
+  it("does not treat files pasted into editable fields as attachments", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask()}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const titleInput = await screen.findByDisplayValue("检查分配面板");
+    const file = new File(["image"], "编辑区截图.webp", { type: "image/webp" });
+
+    fireEvent.paste(titleInput, {
+      clipboardData: {
+        files: [file]
+      }
+    });
+
+    expect(screen.queryByText("附件上传暂未接入当前通道")).not.toBeInTheDocument();
+    expect(screen.queryByText("已选择：编辑区截图.webp")).not.toBeInTheDocument();
+  });
 });
