@@ -96,6 +96,31 @@ describe("WorkspaceDrawer", () => {
     });
   });
 
+  it("shows create workspace progress and failure feedback", () => {
+    render(
+      <WorkspaceDrawer
+        open
+        workspaces={[]}
+        workspaceVersions={[]}
+        currentWorkspace={null}
+        currentMemberName={null}
+        canManageWorkspace={false}
+        createWorkspaceError="创建失败，请确认 Cloud 服务已启动后重试。"
+        createWorkspacePending
+        onClose={vi.fn()}
+        onEnterWorkspace={vi.fn()}
+        onCreateWorkspace={vi.fn()}
+        onRenameWorkspace={vi.fn()}
+        onCreateVersion={vi.fn()}
+        onRenameVersion={vi.fn()}
+        onArchiveVersion={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("创建失败，请确认 Cloud 服务已启动后重试。")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "创建中..." })).toBeDisabled();
+  });
+
   it("shows a read-only management explanation for non-admin members", () => {
     render(
       <WorkspaceDrawer

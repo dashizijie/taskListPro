@@ -12,6 +12,8 @@ export function WebWorkbench() {
   const controller = useWebWorkbenchController();
   const [pendingTitleEditTaskId, setPendingTitleEditTaskId] = useState<string | null>(null);
   const [workspaceDrawerOpen, setWorkspaceDrawerOpen] = useState(false);
+  const [createWorkspacePending, setCreateWorkspacePending] = useState(false);
+  const [createWorkspaceError, setCreateWorkspaceError] = useState<string | null>(null);
   const currentUserAssignmentDisabled =
     controller.isTaskMutating ||
     controller.assignmentState === "loading" ||
@@ -115,6 +117,8 @@ export function WebWorkbench() {
         currentWorkspace={controller.currentWorkspace}
         currentMemberName={controller.currentMemberName}
         canManageWorkspace={controller.canManageWorkspace}
+        createWorkspacePending={createWorkspacePending}
+        createWorkspaceError={createWorkspaceError}
         onClose={() => setWorkspaceDrawerOpen(false)}
         onEnterWorkspace={(input) => {
           void controller.enterWorkspace(input).then((entered) => {
@@ -124,11 +128,21 @@ export function WebWorkbench() {
           });
         }}
         onCreateWorkspace={(input) => {
-          void controller.createWorkspace(input).then((created) => {
-            if (created) {
-              setWorkspaceDrawerOpen(false);
-            }
-          });
+          setCreateWorkspacePending(true);
+          setCreateWorkspaceError(null);
+          void controller
+            .createWorkspace(input)
+            .then((created) => {
+              if (created) {
+                setWorkspaceDrawerOpen(false);
+                return;
+              }
+
+              setCreateWorkspaceError("创建失败，请确认 Cloud 服务已启动后重试。");
+            })
+            .finally(() => {
+              setCreateWorkspacePending(false);
+            });
         }}
         onRenameWorkspace={(name) => {
           void controller.renameWorkspace(name);

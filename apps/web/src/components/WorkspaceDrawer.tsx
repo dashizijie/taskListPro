@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 
 interface WorkspaceDrawerProps {
   canManageWorkspace: boolean;
+  createWorkspaceError?: string | null;
+  createWorkspacePending?: boolean;
   currentMemberName: string | null;
   currentWorkspace: WorkspaceSummary | null;
   open: boolean;
@@ -19,6 +21,8 @@ interface WorkspaceDrawerProps {
 
 export function WorkspaceDrawer({
   canManageWorkspace,
+  createWorkspaceError = null,
+  createWorkspacePending = false,
   currentMemberName,
   currentWorkspace,
   open,
@@ -178,10 +182,19 @@ export function WorkspaceDrawer({
             <button
               type="submit"
               className="workspace-drawer__primary"
-              disabled={!newWorkspaceName.trim() || !creatorName.trim()}
+              disabled={
+                createWorkspacePending ||
+                !newWorkspaceName.trim() ||
+                !creatorName.trim()
+              }
             >
-              创建并进入
+              {createWorkspacePending ? "创建中..." : "创建并进入"}
             </button>
+            {createWorkspaceError ? (
+              <p className="workspace-drawer__notice workspace-drawer__notice--error">
+                {createWorkspaceError}
+              </p>
+            ) : null}
           </form>
         </section>
 

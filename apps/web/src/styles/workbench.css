@@ -330,6 +330,11 @@
   line-height: 1.55;
 }
 
+.workspace-drawer__notice--error {
+  background: rgba(255, 236, 231, 0.92);
+  color: #963629;
+}
+
 .sync-indicator__dot {
   width: 0.6rem;
   height: 0.6rem;

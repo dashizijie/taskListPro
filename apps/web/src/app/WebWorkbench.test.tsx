@@ -359,6 +359,70 @@ describe("WebWorkbench", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the drawer open and shows feedback when workspace creation fails", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/sync/snapshot/ws-web")) {
+        return {
+          ok: true,
+          json: async () => ({ workspaceId: "ws-web", cursor: "cursor-1", tasks: [] })
+        };
+      }
+
+      if (url.endsWith("/api/v1/assignment-targets/ws-web")) {
+        return {
+          ok: true,
+          json: async () => ({ workspaceId: "ws-web", targets: [] })
+        };
+      }
+
+      if (url.endsWith("/api/v1/workspace-role/ws-web")) {
+        return {
+          ok: true,
+          json: async () => ({ workspaceId: "ws-web", role: "member" })
+        };
+      }
+
+      if (url.endsWith("/api/v1/workspaces") && init?.method === "POST") {
+        throw new Error("cloud offline");
+      }
+
+      if (url.endsWith("/api/v1/workspaces")) {
+        return {
+          ok: true,
+          json: async () => ({ workspaces: [] })
+        };
+      }
+
+      if (url.endsWith("/api/v1/workspaces/ws-web/versions")) {
+        return {
+          ok: true,
+          json: async () => ({ workspaceId: "ws-web", versions: [] })
+        };
+      }
+
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    render(<WebWorkbench />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "工作区管理" }));
+    fireEvent.change(screen.getByLabelText("新工作区名称"), {
+      target: { value: "移动端筹备" }
+    });
+    fireEvent.change(screen.getByLabelText("创建者姓名"), {
+      target: { value: "晴子" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "创建并进入" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("创建失败，请确认 Cloud 服务已启动后重试。")
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole("dialog", { name: "工作区" })).toBeInTheDocument();
+  });
+
   it("selects a task and preserves the empty detail rail copy", async () => {
     fetchMock
       .mockResolvedValueOnce({
