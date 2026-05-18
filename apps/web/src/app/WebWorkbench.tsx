@@ -12,8 +12,12 @@ export function WebWorkbench() {
   const controller = useWebWorkbenchController();
   const [pendingTitleEditTaskId, setPendingTitleEditTaskId] = useState<string | null>(null);
   const [workspaceDrawerOpen, setWorkspaceDrawerOpen] = useState(false);
+  const [enterWorkspacePending, setEnterWorkspacePending] = useState(false);
+  const [enterWorkspaceError, setEnterWorkspaceError] = useState<string | null>(null);
   const [createWorkspacePending, setCreateWorkspacePending] = useState(false);
   const [createWorkspaceError, setCreateWorkspaceError] = useState<string | null>(null);
+  const [workspaceAdminPending, setWorkspaceAdminPending] = useState(false);
+  const [workspaceAdminError, setWorkspaceAdminError] = useState<string | null>(null);
   const currentUserAssignmentDisabled =
     controller.isTaskMutating ||
     controller.assignmentState === "loading" ||
@@ -31,6 +35,21 @@ export function WebWorkbench() {
   function focusTaskTitleEditor(taskId: string) {
     controller.setSelectedTaskId(taskId);
     setPendingTitleEditTaskId(taskId);
+  }
+
+  async function runWorkspaceAdminAction(action: () => Promise<boolean>) {
+    setWorkspaceAdminPending(true);
+    setWorkspaceAdminError(null);
+
+    try {
+      const succeeded = await action();
+
+      if (!succeeded) {
+        setWorkspaceAdminError("管理操作失败，请确认 Cloud 服务已启动后重试。");
+      }
+    } finally {
+      setWorkspaceAdminPending(false);
+    }
   }
 
   useEffect(() => {
@@ -117,15 +136,29 @@ export function WebWorkbench() {
         currentWorkspace={controller.currentWorkspace}
         currentMemberName={controller.currentMemberName}
         canManageWorkspace={controller.canManageWorkspace}
+        enterWorkspacePending={enterWorkspacePending}
+        enterWorkspaceError={enterWorkspaceError}
         createWorkspacePending={createWorkspacePending}
         createWorkspaceError={createWorkspaceError}
+        workspaceAdminPending={workspaceAdminPending}
+        workspaceAdminError={workspaceAdminError}
         onClose={() => setWorkspaceDrawerOpen(false)}
         onEnterWorkspace={(input) => {
-          void controller.enterWorkspace(input).then((entered) => {
-            if (entered) {
-              setWorkspaceDrawerOpen(false);
-            }
-          });
+          setEnterWorkspacePending(true);
+          setEnterWorkspaceError(null);
+          void controller
+            .enterWorkspace(input)
+            .then((entered) => {
+              if (entered) {
+                setWorkspaceDrawerOpen(false);
+                return;
+              }
+
+              setEnterWorkspaceError("进入失败，请确认已选择工作区并填写姓名。");
+            })
+            .finally(() => {
+              setEnterWorkspacePending(false);
+            });
         }}
         onCreateWorkspace={(input) => {
           setCreateWorkspacePending(true);
@@ -145,16 +178,18 @@ export function WebWorkbench() {
             });
         }}
         onRenameWorkspace={(name) => {
-          void controller.renameWorkspace(name);
+          void runWorkspaceAdminAction(() => controller.renameWorkspace(name));
         }}
         onCreateVersion={(name) => {
-          void controller.createWorkspaceVersion(name);
+          void runWorkspaceAdminAction(() => controller.createWorkspaceVersion(name));
         }}
         onRenameVersion={(versionId, name) => {
-          void controller.renameWorkspaceVersion(versionId, name);
+          void runWorkspaceAdminAction(() =>
+            controller.renameWorkspaceVersion(versionId, name)
+          );
         }}
         onArchiveVersion={(versionId) => {
-          void controller.archiveWorkspaceVersion(versionId);
+          void runWorkspaceAdminAction(() => controller.archiveWorkspaceVersion(versionId));
         }}
       />
 

@@ -7,7 +7,11 @@ interface WorkspaceDrawerProps {
   createWorkspacePending?: boolean;
   currentMemberName: string | null;
   currentWorkspace: WorkspaceSummary | null;
+  enterWorkspaceError?: string | null;
+  enterWorkspacePending?: boolean;
   open: boolean;
+  workspaceAdminError?: string | null;
+  workspaceAdminPending?: boolean;
   workspaceVersions: WorkspaceVersion[];
   workspaces: WorkspaceSummary[];
   onArchiveVersion: (versionId: string) => void;
@@ -25,7 +29,11 @@ export function WorkspaceDrawer({
   createWorkspacePending = false,
   currentMemberName,
   currentWorkspace,
+  enterWorkspaceError = null,
+  enterWorkspacePending = false,
   open,
+  workspaceAdminError = null,
+  workspaceAdminPending = false,
   workspaceVersions,
   workspaces,
   onArchiveVersion,
@@ -148,10 +156,15 @@ export function WorkspaceDrawer({
             <button
               type="submit"
               className="workspace-drawer__primary"
-              disabled={!selectedWorkspaceId || !memberName.trim()}
+              disabled={enterWorkspacePending || !selectedWorkspaceId || !memberName.trim()}
             >
-              进入工作区
+              {enterWorkspacePending ? "进入中..." : "进入工作区"}
             </button>
+            {enterWorkspaceError ? (
+              <p className="workspace-drawer__notice workspace-drawer__notice--error">
+                {enterWorkspaceError}
+              </p>
+            ) : null}
           </form>
         </section>
 
@@ -219,9 +232,9 @@ export function WorkspaceDrawer({
                 <button
                   type="submit"
                   className="workspace-drawer__primary"
-                  disabled={!workspaceName.trim()}
+                  disabled={workspaceAdminPending || !workspaceName.trim()}
                 >
-                  保存工作区名称
+                  {workspaceAdminPending ? "保存中..." : "保存工作区名称"}
                 </button>
               </form>
 
@@ -238,11 +251,17 @@ export function WorkspaceDrawer({
                 <button
                   type="submit"
                   className="workspace-drawer__secondary"
-                  disabled={!newVersionName.trim()}
+                  disabled={workspaceAdminPending || !newVersionName.trim()}
                 >
-                  新增版本
+                  {workspaceAdminPending ? "处理中..." : "新增版本"}
                 </button>
               </form>
+
+              {workspaceAdminError ? (
+                <p className="workspace-drawer__notice workspace-drawer__notice--error">
+                  {workspaceAdminError}
+                </p>
+              ) : null}
 
               <div className="workspace-drawer__versions">
                 {workspaceVersions
@@ -268,6 +287,7 @@ export function WorkspaceDrawer({
                       <button
                         type="button"
                         className="workspace-drawer__secondary"
+                        disabled={workspaceAdminPending}
                         onClick={() =>
                           onRenameVersion(
                             version.id,
@@ -280,6 +300,7 @@ export function WorkspaceDrawer({
                       <button
                         type="button"
                         className="workspace-drawer__danger"
+                        disabled={workspaceAdminPending}
                         onClick={() => onArchiveVersion(version.id)}
                       >
                         归档

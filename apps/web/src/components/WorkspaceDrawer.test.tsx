@@ -121,6 +121,31 @@ describe("WorkspaceDrawer", () => {
     expect(screen.getByRole("button", { name: "创建中..." })).toBeDisabled();
   });
 
+  it("shows enter workspace progress and failure feedback", () => {
+    render(
+      <WorkspaceDrawer
+        open
+        workspaces={[workspace]}
+        workspaceVersions={[]}
+        currentWorkspace={workspace}
+        currentMemberName="Mina"
+        canManageWorkspace={false}
+        enterWorkspaceError="进入失败，请确认已选择工作区并填写姓名。"
+        enterWorkspacePending
+        onClose={vi.fn()}
+        onEnterWorkspace={vi.fn()}
+        onCreateWorkspace={vi.fn()}
+        onRenameWorkspace={vi.fn()}
+        onCreateVersion={vi.fn()}
+        onRenameVersion={vi.fn()}
+        onArchiveVersion={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("进入失败，请确认已选择工作区并填写姓名。")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "进入中..." })).toBeDisabled();
+  });
+
   it("shows a read-only management explanation for non-admin members", () => {
     render(
       <WorkspaceDrawer
@@ -191,6 +216,33 @@ describe("WorkspaceDrawer", () => {
 
     fireEvent.click(within(versionRow).getByRole("button", { name: "归档" }));
     expect(onArchiveVersion).toHaveBeenCalledWith("v1");
+  });
+
+  it("shows admin action progress and failure feedback", () => {
+    render(
+      <WorkspaceDrawer
+        open
+        workspaces={[workspace]}
+        workspaceVersions={[version]}
+        currentWorkspace={workspace}
+        currentMemberName="Alex"
+        canManageWorkspace
+        workspaceAdminError="管理操作失败，请确认 Cloud 服务已启动后重试。"
+        workspaceAdminPending
+        onClose={vi.fn()}
+        onEnterWorkspace={vi.fn()}
+        onCreateWorkspace={vi.fn()}
+        onRenameWorkspace={vi.fn()}
+        onCreateVersion={vi.fn()}
+        onRenameVersion={vi.fn()}
+        onArchiveVersion={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("管理操作失败，请确认 Cloud 服务已启动后重试。")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "保存中..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "处理中..." })).toBeDisabled();
+    expect(within(screen.getByRole("group", { name: "发布看板 版本管理" })).getByRole("button", { name: "重命名" })).toBeDisabled();
   });
 
   it("renders nothing while closed", () => {
