@@ -138,6 +138,14 @@ export function buildServer() {
     ]
   ]);
 
+  app.addHook("onRequest", async (request, reply) => {
+    applyLocalDevCorsHeaders(request.headers.origin, reply);
+
+    if (request.method === "OPTIONS") {
+      reply.code(204).send();
+    }
+  });
+
   app.get("/health", async () => {
     return { ok: true };
   });
@@ -692,6 +700,35 @@ function isConsistentDeleteMessage(
 
 function hasOnlyTaskPayloadProperties(payload: Record<string, unknown>): boolean {
   return Object.keys(payload).every((key) => TASK_PAYLOAD_KEYS.has(key));
+}
+
+function applyLocalDevCorsHeaders(origin: string | undefined, reply: {
+  header: (name: string, value: string) => unknown;
+}): void {
+  if (!origin || !isAllowedLocalDevOrigin(origin)) {
+    return;
+  }
+
+  reply.header("Access-Control-Allow-Origin", origin);
+  reply.header("Vary", "Origin");
+  reply.header("Access-Control-Allow-Methods", "GET,POST,PATCH,OPTIONS");
+  reply.header(
+    "Access-Control-Allow-Headers",
+    "accept,content-type"
+  );
+}
+
+function isAllowedLocalDevOrigin(origin: string): boolean {
+  try {
+    const parsedOrigin = new URL(origin);
+
+    return (
+      (parsedOrigin.protocol === "http:" || parsedOrigin.protocol === "https:") &&
+      ["localhost", "127.0.0.1", "::1"].includes(parsedOrigin.hostname)
+    );
+  } catch {
+    return false;
+  }
 }
 
 const TASK_PAYLOAD_KEYS = new Set([

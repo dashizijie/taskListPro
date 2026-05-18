@@ -49,6 +49,37 @@ describe("cloud routes", () => {
     expect(response.json()).toEqual({ ok: true });
   });
 
+  it("allows local web app origins through CORS", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces",
+      headers: {
+        origin: "http://localhost:5173"
+      }
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:5173");
+    expect(response.headers.vary).toBe("Origin");
+  });
+
+  it("handles local web app CORS preflight requests", async () => {
+    const response = await app.inject({
+      method: "OPTIONS",
+      url: "/api/v1/workspaces",
+      headers: {
+        origin: "http://localhost:5173",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "content-type"
+      }
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:5173");
+    expect(response.headers["access-control-allow-methods"]).toContain("POST");
+    expect(response.headers["access-control-allow-headers"]).toContain("content-type");
+  });
+
   it("returns assignment targets for a workspace", async () => {
     const response = await app.inject({
       method: "GET",
