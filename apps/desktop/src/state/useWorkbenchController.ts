@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
+import type { LanHostStatus } from "../domain/types";
 
 import type { WorkbenchState } from "../domain/types";
 import type { DesktopDatabase, PersistedSyncState, PersistedTaskRecord } from "../lib/database";
+import { getLanHostStatus, startLanHost, stopLanHost } from "../lib/lanHostCommands";
 
 export function useWorkbenchController(deps: {
   workspaceId: string;
@@ -31,6 +33,10 @@ export function useWorkbenchController(deps: {
   const [assignmentDirectoryState, setAssignmentDirectoryState] = useState<
     "idle" | "loading" | "stale"
   >("loading");
+  const [lanHostStatus, setLanHostStatus] = useState<{ running: boolean; port?: number | undefined }>({
+    running: false,
+    port: undefined
+  });
   const tasksRef = useRef(tasks);
   const syncStateRef = useRef(syncState);
   const syncWorkspaceRef = useRef(deps.syncWorkspace);
@@ -313,10 +319,51 @@ export function useWorkbenchController(deps: {
           assigneeId: null,
           assigneeName: null
         });
+      },
+      async startLanHost(port?: number) {
+        try {
+          await startLanHost(port !== undefined ? { port } : undefined);
+          const status = await getLanHostStatus() as LanHostStatus;
+          if (isMountedRef.current) {
+            setLanHostStatus(status);
+          }
+        } catch (error) {
+          console.error("Failed to start LAN host:", error);
+          throw error;
+        }
+      },
+
+      async stopLanHost() {
+        try {
+          await stopLanHost();
+          const status = await getLanHostStatus() as LanHostStatus;
+          if (isMountedRef.current) {
+            setLanHostStatus(status);
+          }
+        } catch (error) {
+          console.error("Failed to stop LAN host:", error);
+          throw error;
+        }
+      },
+
+      async refreshLanHostStatus() {
+        try {
+          const status = await getLanHostStatus() as LanHostStatus;
+          if (isMountedRef.current) {
+            setLanHostStatus(status);
+          }
+        } catch (error) {
+          console.error("Failed to refresh LAN host status:", error);
+        }
       }
     }),
     [deps, refreshAssignmentDirectory, runSync, updateTaskAssignee]
   );
+
+  // Initialize LAN host status
+  useEffect(() => {
+    void actions.refreshLanHostStatus();
+  }, []);
 
   const baseState = deriveWorkbenchState({
     workspaceName: deps.workspaceName,
@@ -330,7 +377,8 @@ export function useWorkbenchController(deps: {
     state: {
       ...baseState,
       assignmentTargets,
-      assignmentDirectoryState
+      assignmentDirectoryState,
+      lanHostStatus
     },
     actions
   };
@@ -374,6 +422,7 @@ function deriveWorkbenchState(input: {
     selectedTaskId: input.tasks[0]?.id ?? null,
     drawerOpen: false,
     versionFilter: null,
-    tasks: input.tasks.map(({ dirty: _dirty, lastSyncedAt: _lastSyncedAt, ...task }) => task)
+    tasks: input.tasks.map(({ dirty: _dirty, lastSyncedAt: _lastSyncedAt, ...task }) => task),
+    lanHostStatus: { running: false }
   };
 }

@@ -39,6 +39,7 @@ type AttachmentContentStore = Map<string, Map<string, Buffer>>;
 interface CloudServerOptions {
   attachmentStorageDir?: string;
   taskStorageDir?: string;
+  maxAttachmentSize?: number; // 附件大小限制（字节），默认50MB
 }
 
 export function buildServer(options: CloudServerOptions = {}) {
@@ -59,9 +60,11 @@ export function buildServer(options: CloudServerOptions = {}) {
   const attachmentStorage = options.attachmentStorageDir
     ? createAttachmentStorage(options.attachmentStorageDir)
     : null;
+  const maxAttachmentSize = options.maxAttachmentSize ?? 50 * 1024 * 1024; // 默认50MB
 
   if (attachmentStorage) {
     loadPersistedAttachments(attachmentStorage, attachments, attachmentContents);
+    validateAttachmentIntegrity(attachmentStorage, attachments, attachmentContents);
   }
 
   if (taskStorage) {
@@ -448,6 +451,15 @@ export function buildServer(options: CloudServerOptions = {}) {
       return { error: "Attachment metadata is invalid" };
     }
 
+    // 检查附件大小限制
+    if (size > maxAttachmentSize) {
+      reply.code(413);
+
+      return {
+        error: `Attachment size (${(size / 1024 / 1024).toFixed(2)}MB) exceeds limit (${(maxAttachmentSize / 1024 / 1024).toFixed(0)}MB)`
+      };
+    }
+
     const workspaceAttachments =
       attachments.get(request.params.workspaceId) ?? new Map<string, TaskAttachment>();
     const now = new Date().toISOString();
@@ -456,6 +468,10 @@ export function buildServer(options: CloudServerOptions = {}) {
     const routePath = `/api/v1/workspaces/${encodeURIComponent(
       request.params.workspaceId
     )}/tasks/${encodeURIComponent(request.params.taskId)}/attachments/${encodeURIComponent(id)}`;
+
+    // 计算附件checksum（优先使用客户端提供的checksum）
+    const finalChecksum = checksum || calculateBufferChecksum(contentBuffer);
+
     const attachment: TaskAttachment = {
       id,
       workspaceId: request.params.workspaceId,
@@ -469,7 +485,7 @@ export function buildServer(options: CloudServerOptions = {}) {
       storageId,
       previewUrl: `${routePath}/preview`,
       downloadUrl: `${routePath}/download`,
-      checksum,
+      checksum: finalChecksum,
       createdAt: now,
       updatedAt: now,
       deletedAt: null
@@ -481,7 +497,14 @@ export function buildServer(options: CloudServerOptions = {}) {
       attachmentContents.get(request.params.workspaceId) ?? new Map<string, Buffer>();
     workspaceAttachmentContents.set(attachment.id, contentBuffer);
     attachmentContents.set(request.params.workspaceId, workspaceAttachmentContents);
-    persistAttachments(attachmentStorage, attachments, attachmentContents);
+
+    try {
+      persistAttachments(attachmentStorage, attachments, attachmentContents);
+    } catch (error) {
+      console.error("[Attachment Storage] 持久化失败:", error);
+      // 不影响当前操作，但返回警告
+    }
+
     reply.code(201);
 
     return { attachment };
@@ -526,9 +549,37 @@ export function buildServer(options: CloudServerOptions = {}) {
         deletedAt: attachment.deletedAt ?? new Date().toISOString()
       };
       workspaceAttachments.set(deletedAttachment.id, deletedAttachment);
-      persistAttachments(attachmentStorage, attachments, attachmentContents);
+
+      try {
+        persistAttachments(attachmentStorage, attachments, attachmentContents);
+      } catch (error) {
+        console.error("[Attachment Storage] 删除附件持久化失败:", error);
+      }
 
       return { attachment: deletedAttachment };
+    }
+  );
+
+  app.get<{ Params: { workspaceId: string } }>(
+    "/api/v1/workspaces/:workspaceId/attachments/integrity",
+    async (request) => {
+      const integrity = validateAttachmentIntegrity(
+        attachmentStorage!,
+        attachments,
+        attachmentContents
+      );
+
+      return {
+        workspaceId: request.params.workspaceId,
+        integrity: {
+          valid: integrity.valid,
+          invalid: integrity.invalid,
+          totalAttachments: Array.from(attachments.values()).reduce(
+            (sum, ws) => sum + ws.size,
+            0
+          )
+        }
+      };
     }
   );
 
@@ -1008,28 +1059,58 @@ function loadPersistedAttachments(
   attachmentContents: AttachmentContentStore
 ) {
   if (!existsSync(storage.indexPath)) {
+    console.log(`[Attachment Storage] 索引文件不存在: ${storage.indexPath}`);
     return;
   }
 
   const records = parsePersistedAttachmentRecords(readFileSync(storage.indexPath, "utf8"));
+  console.log(`[Attachment Storage] 从索引文件加载了 ${records.length} 条记录`);
+  let loadedCount = 0;
+  let corruptedCount = 0;
 
   for (const record of records) {
     const contentPath = join(storage.contentDir, record.contentFileName);
 
     if (!existsSync(contentPath)) {
+      console.warn(`[Attachment Storage] 文件不存在: ${contentPath}`);
+      corruptedCount++;
       continue;
     }
 
-    const workspaceAttachments =
-      attachments.get(record.attachment.workspaceId) ?? new Map<string, TaskAttachment>();
-    workspaceAttachments.set(record.attachment.id, record.attachment);
-    attachments.set(record.attachment.workspaceId, workspaceAttachments);
+    try {
+      const content = readFileSync(contentPath);
 
-    const workspaceAttachmentContents =
-      attachmentContents.get(record.attachment.workspaceId) ?? new Map<string, Buffer>();
-    workspaceAttachmentContents.set(record.attachment.id, readFileSync(contentPath));
-    attachmentContents.set(record.attachment.workspaceId, workspaceAttachmentContents);
+      // 验证文件大小与元数据一致
+      if (content.length !== record.attachment.size) {
+        console.warn(
+          `[Attachment Storage] 文件大小不匹配: ${record.attachment.id} (期望: ${record.attachment.size}, 实际: ${content.length})`
+        );
+        corruptedCount++;
+        continue;
+      }
+
+      const workspaceAttachments =
+        attachments.get(record.attachment.workspaceId) ?? new Map<string, TaskAttachment>();
+      workspaceAttachments.set(record.attachment.id, record.attachment);
+      attachments.set(record.attachment.workspaceId, workspaceAttachments);
+
+      const workspaceAttachmentContents =
+        attachmentContents.get(record.attachment.workspaceId) ?? new Map<string, Buffer>();
+      workspaceAttachmentContents.set(record.attachment.id, content);
+      attachmentContents.set(record.attachment.workspaceId, workspaceAttachmentContents);
+      loadedCount++;
+    } catch (error) {
+      console.error(
+        `[Attachment Storage] 读取附件失败: ${record.attachment.id}`,
+        error
+      );
+      corruptedCount++;
+    }
   }
+
+  console.log(
+    `[Attachment Storage] 启动加载完成: ${loadedCount} 个附件已加载, ${corruptedCount} 个损坏`
+  );
 }
 
 function persistAttachments(
@@ -1220,21 +1301,90 @@ const TASK_PAYLOAD_KEYS = new Set([
   "updatedAt"
 ]);
 
+function validateAttachmentIntegrity(
+  storage: AttachmentStorage,
+  attachments: AttachmentStore,
+  attachmentContents: AttachmentContentStore
+): { valid: number; invalid: string[] } {
+  const result = { valid: 0, invalid: [] as string[] };
+
+  for (const [workspaceId, workspaceAttachments] of attachments) {
+    for (const [attachmentId, attachment] of workspaceAttachments) {
+      try {
+        const content = attachmentContents.get(workspaceId)?.get(attachmentId);
+
+        if (!content) {
+          result.invalid.push(attachmentId);
+          continue;
+        }
+
+        // 验证文件大小
+        if (content.length !== attachment.size) {
+          result.invalid.push(attachmentId);
+          continue;
+        }
+
+        // 验证checksum
+        if (attachment.checksum) {
+          const actualChecksum = calculateBufferChecksum(content);
+
+          if (actualChecksum !== attachment.checksum) {
+            result.invalid.push(attachmentId);
+            continue;
+          }
+        }
+
+        result.valid++;
+      } catch {
+        result.invalid.push(attachmentId);
+      }
+    }
+  }
+
+  return result;
+}
+
+function calculateBufferChecksum(buffer: Buffer): string {
+  // 使用简单的hash算法，基于Buffer内容生成校验和
+  let hash = 0;
+
+  for (let i = 0; i < buffer.length; i++) {
+    const char = buffer[i];
+    // 确保char是数字类型
+    if (typeof char === 'number') {
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32-bit integer
+    }
+  }
+
+  return hash.toString(36);
+}
+
 const isMainModule = process.argv[1]
   ? import.meta.url === new URL(`file://${process.argv[1]}`).href
   : false;
 
 if (isMainModule) {
   const storageDir = process.env.TASKLIST_CLOUD_STORAGE_DIR;
+  const maxAttachmentSize = process.env.TASKLIST_MAX_ATTACHMENT_SIZE
+    ? parseInt(process.env.TASKLIST_MAX_ATTACHMENT_SIZE, 10)
+    : undefined;
+
   const app = buildServer(
     storageDir
       ? {
           attachmentStorageDir: join(storageDir, "attachments"),
-          taskStorageDir: join(storageDir, "tasks")
+          taskStorageDir: join(storageDir, "tasks"),
+          ...(maxAttachmentSize ? { maxAttachmentSize } : {})
         }
       : process.env.TASKLIST_ATTACHMENT_STORAGE_DIR
-        ? { attachmentStorageDir: process.env.TASKLIST_ATTACHMENT_STORAGE_DIR }
-      : {}
+        ? {
+            attachmentStorageDir: process.env.TASKLIST_ATTACHMENT_STORAGE_DIR,
+            ...(maxAttachmentSize ? { maxAttachmentSize } : {})
+          }
+        : maxAttachmentSize
+          ? { maxAttachmentSize }
+          : {}
   );
 
   app

@@ -236,6 +236,7 @@ export function AppShell() {
           health={state.health}
           syncLabel={state.syncLabel}
           syncDetails={state.syncDetails}
+          lanHostStatus={state.lanHostStatus}
         />
         <QuickEntryBar
           ref={quickEntryRef}

@@ -16,6 +16,7 @@ describe("StatusCorner", () => {
           lastSyncAt: "2026-05-14T14:05:00.000Z",
           lastSyncError: null
         }}
+        lanHostStatus={{ running: false }}
       />
     );
 

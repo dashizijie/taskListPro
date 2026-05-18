@@ -11,6 +11,11 @@ export interface WorkbenchSyncDetails {
   lastSyncError: string | null;
 }
 
+export interface LanHostStatus {
+  running: boolean;
+  port?: number | undefined;
+}
+
 export interface WorkbenchState {
   workspaceName: string;
   channel: SyncChannel;
@@ -24,4 +29,5 @@ export interface WorkbenchState {
   drawerOpen: boolean;
   versionFilter: string | null;
   tasks: TaskRecord[];
+  lanHostStatus: LanHostStatus;
 }

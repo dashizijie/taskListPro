@@ -28,7 +28,8 @@ export const initialWorkbenchState: WorkbenchState = {
   selectedTaskId: null,
   drawerOpen: false,
   versionFilter: null,
-  tasks: []
+  tasks: [],
+  lanHostStatus: { running: false }
 };
 
 function createTask(title: string): TaskRecord {

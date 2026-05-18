@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { WorkbenchSyncDetails } from "../domain/types";
+import type { WorkbenchSyncDetails, LanHostStatus } from "../domain/types";
 
 interface StatusCornerProps {
   workspaceName: string;
@@ -8,6 +8,7 @@ interface StatusCornerProps {
   health: "healthy" | "warning" | "error";
   syncLabel: string;
   syncDetails: WorkbenchSyncDetails;
+  lanHostStatus: LanHostStatus;
 }
 
 const channelLabels = {
@@ -34,7 +35,8 @@ export function StatusCorner({
   channel,
   health,
   syncLabel,
-  syncDetails
+  syncDetails,
+  lanHostStatus
 }: StatusCornerProps) {
   const [open, setOpen] = useState(false);
 
@@ -56,6 +58,11 @@ export function StatusCorner({
             <span aria-hidden="true" className="status-corner__dot" />
             {syncLabel}
           </span>
+          {lanHostStatus.running && (
+            <span className="status-corner__lan-host">
+              🌐 LAN:{lanHostStatus.port ?? "未知"}
+            </span>
+          )}
         </span>
       </button>
       {open ? (
@@ -71,6 +78,14 @@ export function StatusCorner({
           <div className="status-hover-card__row">
             <span>当前通道</span>
             <strong>{channelLabels[channel]}</strong>
+          </div>
+          <div className="status-hover-card__row">
+            <span>LAN服务器</span>
+            <strong>
+              {lanHostStatus.running 
+                ? `运行中 (端口: ${lanHostStatus.port ?? "未知"})` 
+                : "已停止"}
+            </strong>
           </div>
         </section>
       ) : null}

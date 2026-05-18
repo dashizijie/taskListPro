@@ -970,3 +970,261 @@ describe("cloud routes", () => {
     expect(negativeResponse.statusCode).toBe(400);
   });
 });
+
+describe("cloud attachment persistence", () => {
+  let app: FastifyInstance;
+  const tempDirs: string[] = [];
+
+  async function createTempStorageDir() {
+    const tempDir = await mkdtemp(join(tmpdir(), "cloud-test-"));
+    tempDirs.push(tempDir);
+    return tempDir;
+  }
+
+  afterEach(async () => {
+    await app.close();
+
+    for (const tempDir of tempDirs.splice(0)) {
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
+  it("persists attachments to disk when storage dir is configured", async () => {
+    const storageDir = await createTempStorageDir();
+    app = buildServer({
+      attachmentStorageDir: join(storageDir, "attachments"),
+      taskStorageDir: join(storageDir, "tasks")
+    });
+
+    // 创建附件
+    const content = "# Task List Pro";
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments",
+      payload: {
+        name: "需求说明.md",
+        fileName: "需求说明.md",
+        mimeType: "text/markdown",
+        size: content.length,
+        contentBase64: btoa(content)
+      }
+    });
+
+    expect(createResponse.statusCode).toBe(201);
+    const createdAttachment = createResponse.json().attachment;
+    expect(createdAttachment.workspaceId).toBe("ws-web");
+    expect(createdAttachment.taskId).toBe("task-1");
+    expect(createdAttachment.name).toBe("需求说明.md");
+    expect(createdAttachment.checksum).not.toBe(null);
+
+    // 列出附件
+    const listResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments"
+    });
+
+    expect(listResponse.statusCode).toBe(200);
+    const attachments = listResponse.json().attachments;
+    expect(attachments).toHaveLength(1);
+    expect(attachments[0].checksum).toBe(createdAttachment.checksum);
+  });
+
+  it("rejects attachments that exceed size limit", async () => {
+    const storageDir = await createTempStorageDir();
+    app = buildServer({
+      attachmentStorageDir: join(storageDir, "attachments"),
+      taskStorageDir: join(storageDir, "tasks"),
+      maxAttachmentSize: 1024 // 1KB限制用于测试
+    });
+
+    // 创建超过限制的附件
+    const largeContent = "A".repeat(2048); // 2KB
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-1/tasks/task-1/attachments",
+      payload: {
+        name: "大文件.txt",
+        fileName: "large.txt",
+        mimeType: "text/plain",
+        size: largeContent.length,
+        checksum: null,
+        contentBase64: btoa(largeContent)
+      }
+    });
+
+    expect(response.statusCode).toBe(413);
+    const error = response.json().error;
+    expect(error).toContain("exceeds limit");
+  });
+
+  it("loads persisted attachments on server restart", async () => {
+    const storageDir = await createTempStorageDir();
+
+    // 第一个服务器实例 - 创建附件
+    const app1 = buildServer({
+      attachmentStorageDir: join(storageDir, "attachments"),
+      taskStorageDir: join(storageDir, "tasks")
+    });
+
+    const content1 = "Persist Test";
+    await app1.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-1/tasks/task-1/attachments",
+      payload: {
+        name: "持久化测试.txt",
+        fileName: "persist.txt",
+        mimeType: "text/plain",
+        size: content1.length,
+        checksum: null,
+        contentBase64: btoa(content1)
+      }
+    });
+
+    await app1.close();
+
+    // 第二个服务器实例 - 加载已持久化的附件
+    app = buildServer({
+      attachmentStorageDir: join(storageDir, "attachments"),
+      taskStorageDir: join(storageDir, "tasks")
+    });
+
+    const listResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces/ws-1/tasks/task-1/attachments"
+    });
+
+    expect(listResponse.statusCode).toBe(200);
+    const attachments = listResponse.json().attachments;
+    expect(attachments).toHaveLength(1);
+    expect(attachments[0].name).toBe("持久化测试.txt");
+    expect(attachments[0].checksum).not.toBe(null);
+  });
+
+  it("validates attachment integrity on startup", async () => {
+    const storageDir = await createTempStorageDir();
+
+    // 创建服务器并添加附件
+    app = buildServer({
+      attachmentStorageDir: join(storageDir, "attachments"),
+      taskStorageDir: join(storageDir, "tasks")
+    });
+
+    const content2 = "Integrity Test";
+    await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-1/tasks/task-1/attachments",
+      payload: {
+        name: "完整性测试.txt",
+        fileName: "integrity.txt",
+        mimeType: "text/plain",
+        size: content2.length,
+        checksum: null,
+        contentBase64: btoa(content2)
+      }
+    });
+
+    // 检查完整性
+    const integrityResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces/ws-1/attachments/integrity"
+    });
+
+    expect(integrityResponse.statusCode).toBe(200);
+    const integrity = integrityResponse.json().integrity;
+    expect(integrity.valid).toBe(1);
+    expect(integrity.invalid).toHaveLength(0);
+    expect(integrity.totalAttachments).toBe(1);
+  });
+
+  it("deletes attachments and persists the deletion", async () => {
+    const storageDir = await createTempStorageDir();
+    app = buildServer({
+      attachmentStorageDir: join(storageDir, "attachments"),
+      taskStorageDir: join(storageDir, "tasks")
+    });
+
+    const content3 = "Delete Test";
+    // 创建附件
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-1/tasks/task-1/attachments",
+      payload: {
+        name: "删除测试.txt",
+        fileName: "delete.txt",
+        mimeType: "text/plain",
+        size: content3.length,
+        checksum: null,
+        contentBase64: btoa(content3)
+      }
+    });
+
+    expect(createResponse.statusCode).toBe(201);
+    const attachmentId = createResponse.json().attachment.id;
+
+    // 删除附件
+    const deleteResponse = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/workspaces/ws-1/tasks/task-1/attachments/${attachmentId}`
+    });
+
+    expect(deleteResponse.statusCode).toBe(200);
+    const deletedAttachment = deleteResponse.json().attachment;
+    expect(deletedAttachment.deletedAt).not.toBe(null);
+    expect(deletedAttachment.available).toBe(false);
+
+    // 验证删除后的列表
+    const listResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces/ws-1/tasks/task-1/attachments"
+    });
+
+    expect(listResponse.statusCode).toBe(200);
+    const attachments = listResponse.json().attachments;
+    // 已删除的附件不应出现在列表中
+    expect(attachments).toHaveLength(0);
+  });
+
+  it("preserves attachment content across preview and download requests", async () => {
+    const storageDir = await createTempStorageDir();
+    app = buildServer({
+      attachmentStorageDir: join(storageDir, "attachments"),
+      taskStorageDir: join(storageDir, "tasks")
+    });
+
+    const originalContent = "Preview Content";
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-1/tasks/task-1/attachments",
+      payload: {
+        name: "预览测试.txt",
+        fileName: "preview.txt",
+        mimeType: "text/plain",
+        size: originalContent.length,
+        checksum: null,
+        contentBase64: btoa(originalContent)
+      }
+    });
+
+    const attachmentId = createResponse.json().attachment.id;
+
+    // 测试预览
+    const previewResponse = await app.inject({
+      method: "GET",
+      url: `/api/v1/workspaces/ws-1/tasks/task-1/attachments/${attachmentId}/preview`
+    });
+
+    expect(previewResponse.statusCode).toBe(200);
+    expect(previewResponse.body).toBe(originalContent);
+    expect(previewResponse.headers["content-type"]).toBe("text/plain");
+
+    // 测试下载
+    const downloadResponse = await app.inject({
+      method: "GET",
+      url: `/api/v1/workspaces/ws-1/tasks/task-1/attachments/${attachmentId}/download`
+    });
+
+    expect(downloadResponse.statusCode).toBe(200);
+    expect(downloadResponse.body).toBe(originalContent);
+    expect(downloadResponse.headers["content-disposition"]).toContain("preview.txt");
+  });
+});
