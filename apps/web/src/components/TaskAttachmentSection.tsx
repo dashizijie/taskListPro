@@ -1,4 +1,5 @@
 import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
+import type { TaskAttachment } from "@tasklist/core";
 
 import {
   ATTACHMENT_ACCEPT_VALUE,
@@ -8,7 +9,11 @@ import {
 
 interface TaskAttachmentSectionProps {
   attachmentCount: number;
-  onAttachFile?: () => void;
+  attachmentMessage?: string | null;
+  attachmentState?: "attachments-loading" | "attachments-ready" | "attachments-error";
+  syncedAttachments?: TaskAttachment[];
+  onAttachFile?: (file: File) => boolean | Promise<boolean>;
+  onDeleteAttachment?: (attachmentId: string) => void;
 }
 
 type TextPreviewState =
@@ -34,12 +39,19 @@ function isEditableEventTarget(target: EventTarget | null) {
 
 export function TaskAttachmentSection({
   attachmentCount,
-  onAttachFile
+  attachmentMessage = null,
+  attachmentState = "attachments-ready",
+  syncedAttachments = [],
+  onAttachFile,
+  onDeleteAttachment
 }: TaskAttachmentSectionProps) {
   const [selectedAttachment, setSelectedAttachment] =
     useState<SelectedAttachment | null>(null);
   const [isDraggingAttachment, setIsDraggingAttachment] = useState(false);
   const [textPreview, setTextPreview] = useState<TextPreviewState | null>(null);
+  const [syncedTextPreviews, setSyncedTextPreviews] = useState<
+    Record<string, TextPreviewState>
+  >({});
   const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
   const previewRequestIdRef = useRef(0);
   const filePreviewUrlRef = useRef<string | null>(null);
@@ -62,7 +74,7 @@ export function TaskAttachmentSection({
     setFilePreviewUrl(null);
 
     if (nextAttachment.canAttachToTask) {
-      onAttachFile?.();
+      void onAttachFile?.(file);
     }
 
     if (
@@ -151,6 +163,40 @@ export function TaskAttachmentSection({
     setFilePreviewUrl(null);
   }
 
+  async function handleSyncedTextPreview(attachment: TaskAttachment) {
+    if (!attachment.previewUrl) {
+      return;
+    }
+
+    setSyncedTextPreviews((current) => ({
+      ...current,
+      [attachment.id]: { status: "loading" }
+    }));
+
+    try {
+      const response = await fetch(attachment.previewUrl);
+
+      if (!response.ok) {
+        throw new Error("文本预览请求失败。");
+      }
+
+      const text = await response.text();
+      setSyncedTextPreviews((current) => ({
+        ...current,
+        [attachment.id]: getTextPreviewContent(text)
+      }));
+    } catch {
+      setSyncedTextPreviews((current) => ({
+        ...current,
+        [attachment.id]: {
+          content: "文本预览读取失败。",
+          status: "ready",
+          truncated: false
+        }
+      }));
+    }
+  }
+
   return (
     <section
       className="attachment-section"
@@ -183,6 +229,119 @@ export function TaskAttachmentSection({
           </p>
         </div>
       )}
+
+      {attachmentMessage ? (
+        <p className="attachment-section__copy" role="status">
+          {attachmentMessage}
+        </p>
+      ) : null}
+
+      {attachmentState === "attachments-loading" ? (
+        <p className="attachment-section__copy">正在加载附件列表</p>
+      ) : attachmentState === "attachments-error" ? (
+        <p className="attachment-section__copy">附件列表暂不可用</p>
+      ) : syncedAttachments.length > 0 ? (
+        <ul className="attachment-section__list" aria-label="已同步附件">
+          {syncedAttachments.map((attachment) => {
+            const previewKind = getSyncedAttachmentPreviewKind(attachment);
+            const syncedTextPreview = syncedTextPreviews[attachment.id] ?? null;
+
+            return (
+              <li key={attachment.id} className="attachment-section__item">
+                <div>
+                  <p className="attachment-section__item-name">{attachment.name}</p>
+                  <p className="attachment-section__copy">
+                    {formatAttachmentSize(attachment.size)}
+                    {attachment.available ? " · 可用" : " · 不可用"}
+                  </p>
+                </div>
+                <div className="attachment-section__item-actions">
+                  {attachment.previewUrl ? (
+                    <a
+                      className="attachment-section__link"
+                      href={attachment.previewUrl}
+                      aria-label={`预览 ${attachment.name}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      预览
+                    </a>
+                  ) : null}
+                  {attachment.downloadUrl ? (
+                    <a
+                      className="attachment-section__link"
+                      href={attachment.downloadUrl}
+                      aria-label={`下载 ${attachment.name}`}
+                    >
+                      下载
+                    </a>
+                  ) : null}
+                  {previewKind === "text" ? (
+                    <button
+                      className="attachment-section__clear"
+                      type="button"
+                      aria-label={`查看文本预览 ${attachment.name}`}
+                      disabled={syncedTextPreview?.status === "loading"}
+                      onClick={() => {
+                        void handleSyncedTextPreview(attachment);
+                      }}
+                    >
+                      查看文本预览
+                    </button>
+                  ) : null}
+                  <button
+                    className="attachment-section__clear"
+                    type="button"
+                    aria-label={`删除附件 ${attachment.name}`}
+                    onClick={() => onDeleteAttachment?.(attachment.id)}
+                  >
+                    删除
+                  </button>
+                </div>
+                {previewKind === "image" ? (
+                  <div className="attachment-section__synced-preview">
+                    <img
+                      className="attachment-section__preview-image"
+                      src={attachment.previewUrl ?? undefined}
+                      alt={`同步附件图片预览：${attachment.name}`}
+                    />
+                  </div>
+                ) : null}
+                {previewKind === "pdf" ? (
+                  <div className="attachment-section__synced-preview">
+                    <iframe
+                      className="attachment-section__preview-frame"
+                      src={attachment.previewUrl ?? undefined}
+                      title={`同步附件 PDF 预览：${attachment.name}`}
+                    />
+                  </div>
+                ) : null}
+                {previewKind === "text" && syncedTextPreview !== null ? (
+                  <div className="attachment-section__synced-preview attachment-section__preview">
+                    {syncedTextPreview.status === "loading" ? (
+                      <p className="attachment-section__preview-copy">
+                        正在读取文本预览...
+                      </p>
+                    ) : (
+                      <>
+                        <p className="attachment-section__preview-label">文本预览内容</p>
+                        {syncedTextPreview.truncated ? (
+                          <p className="attachment-section__preview-hint">
+                            文本内容较长，已截断显示前 1000 个字符。
+                          </p>
+                        ) : null}
+                        <pre className="attachment-section__preview-text">
+                          {syncedTextPreview.content}
+                        </pre>
+                      </>
+                    )}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
 
       <label
         className={`attachment-section__upload${
@@ -278,8 +437,46 @@ export function TaskAttachmentSection({
   }
 }
 
+function formatAttachmentSize(size: number) {
+  if (size < 1024) {
+    return `${size} B`;
+  }
+
+  if (size < 1024 * 1024) {
+    return `${(size / 1024).toFixed(1)} KB`;
+  }
+
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
 function canUseLocalObjectPreview(attachment: SelectedAttachment) {
   return attachment.previewStrategy === "image" || attachment.previewStrategy === "pdf";
+}
+
+function getSyncedAttachmentPreviewKind(attachment: TaskAttachment) {
+  if (!attachment.previewUrl) {
+    return null;
+  }
+
+  if (attachment.mimeType.startsWith("image/")) {
+    return "image";
+  }
+
+  if (attachment.mimeType === "application/pdf") {
+    return "pdf";
+  }
+
+  if (
+    attachment.mimeType.startsWith("text/") ||
+    attachment.mimeType === "application/json" ||
+    attachment.mimeType === "application/xml" ||
+    attachment.fileName.endsWith(".md") ||
+    attachment.fileName.endsWith(".csv")
+  ) {
+    return "text";
+  }
+
+  return null;
 }
 
 function getTextPreviewContent(text: string): TextPreviewState {

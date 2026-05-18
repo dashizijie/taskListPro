@@ -18,6 +18,10 @@ export const WORKSPACE_ROLES = ["admin", "member", "viewer"] as const;
 
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
+export const TASK_ATTACHMENT_SOURCES = ["local", "upload", "cloud"] as const;
+
+export type TaskAttachmentSource = (typeof TASK_ATTACHMENT_SOURCES)[number];
+
 export const workspaceRoleLabels: Record<WorkspaceRole, string> = {
   admin: "管理员",
   member: "成员",
@@ -44,6 +48,25 @@ export interface WorkspaceVersion {
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TaskAttachment {
+  id: string;
+  workspaceId: string;
+  taskId: string;
+  name: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  available: boolean;
+  sourceType: TaskAttachmentSource;
+  storageId: string;
+  previewUrl: string | null;
+  downloadUrl: string | null;
+  checksum: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
 export function isWorkspaceSummary(value: unknown): value is WorkspaceSummary {
@@ -73,6 +96,34 @@ export function isWorkspaceVersion(value: unknown): value is WorkspaceVersion {
     (typeof value.archivedAt === "string" || value.archivedAt === null) &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string"
+  );
+}
+
+export function isTaskAttachment(value: unknown): value is TaskAttachment {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.workspaceId === "string" &&
+    typeof value.taskId === "string" &&
+    typeof value.name === "string" &&
+    typeof value.fileName === "string" &&
+    typeof value.mimeType === "string" &&
+    typeof value.size === "number" &&
+    Number.isInteger(value.size) &&
+    value.size >= 0 &&
+    typeof value.available === "boolean" &&
+    typeof value.sourceType === "string" &&
+    TASK_ATTACHMENT_SOURCES.includes(value.sourceType as TaskAttachmentSource) &&
+    typeof value.storageId === "string" &&
+    (typeof value.previewUrl === "string" || value.previewUrl === null) &&
+    (typeof value.downloadUrl === "string" || value.downloadUrl === null) &&
+    (typeof value.checksum === "string" || value.checksum === null) &&
+    typeof value.createdAt === "string" &&
+    typeof value.updatedAt === "string" &&
+    (typeof value.deletedAt === "string" || value.deletedAt === null)
   );
 }
 

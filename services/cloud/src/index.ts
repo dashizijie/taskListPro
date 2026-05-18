@@ -1,8 +1,16 @@
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync
+} from "node:fs";
+import { join } from "node:path";
 import Fastify from "fastify";
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   type AssignmentTarget,
+  type TaskAttachment,
   type TaskRecord,
   type WorkspaceSummary,
   type WorkspaceVersion,
@@ -25,8 +33,15 @@ type AssignmentTargetStore = Map<string, AssignmentTarget[]>;
 type WorkspaceRoleStore = Map<string, WorkspaceRole>;
 type WorkspaceStore = Map<string, WorkspaceSummary>;
 type WorkspaceVersionStore = Map<string, WorkspaceVersion[]>;
+type AttachmentStore = Map<string, Map<string, TaskAttachment>>;
+type AttachmentContentStore = Map<string, Map<string, Buffer>>;
 
-export function buildServer() {
+interface CloudServerOptions {
+  attachmentStorageDir?: string;
+  taskStorageDir?: string;
+}
+
+export function buildServer(options: CloudServerOptions = {}) {
   const app = Fastify({
     ajv: {
       customOptions: {
@@ -36,6 +51,22 @@ export function buildServer() {
   });
   const store: TaskStore = new Map();
   const cursors: CursorStore = new Map();
+  const taskStorage = options.taskStorageDir
+    ? createTaskStorage(options.taskStorageDir)
+    : null;
+  const attachments: AttachmentStore = new Map();
+  const attachmentContents: AttachmentContentStore = new Map();
+  const attachmentStorage = options.attachmentStorageDir
+    ? createAttachmentStorage(options.attachmentStorageDir)
+    : null;
+
+  if (attachmentStorage) {
+    loadPersistedAttachments(attachmentStorage, attachments, attachmentContents);
+  }
+
+  if (taskStorage) {
+    loadPersistedTasks(taskStorage, store, cursors);
+  }
   const assignmentTargets: AssignmentTargetStore = new Map([
     [
       "ws-1",
@@ -365,6 +396,142 @@ export function buildServer() {
     return { version: archivedVersion };
   });
 
+  app.get<{
+    Params: { workspaceId: string; taskId: string };
+  }>("/api/v1/workspaces/:workspaceId/tasks/:taskId/attachments", async (request) => {
+    const workspaceAttachments = attachments.get(request.params.workspaceId);
+    const taskAttachments = workspaceAttachments
+      ? Array.from(workspaceAttachments.values()).filter(
+          (attachment) =>
+            attachment.taskId === request.params.taskId && attachment.deletedAt === null
+        )
+      : [];
+
+    return {
+      workspaceId: request.params.workspaceId,
+      taskId: request.params.taskId,
+      attachments: taskAttachments
+    };
+  });
+
+  app.post<{
+    Body: {
+      checksum?: unknown;
+      contentBase64?: unknown;
+      fileName?: unknown;
+      mimeType?: unknown;
+      name?: unknown;
+      size?: unknown;
+    };
+    Params: { workspaceId: string; taskId: string };
+  }>("/api/v1/workspaces/:workspaceId/tasks/:taskId/attachments", async (request, reply) => {
+    const name = normalizeRequiredName(request.body.name);
+    const fileName = normalizeRequiredName(request.body.fileName);
+    const mimeType = normalizeRequiredName(request.body.mimeType);
+    const size = normalizeAttachmentSize(request.body.size);
+    const checksum =
+      typeof request.body.checksum === "string" && request.body.checksum.trim()
+        ? request.body.checksum.trim()
+        : null;
+    const contentBuffer = normalizeAttachmentContent(request.body.contentBase64);
+
+    if (
+      !name ||
+      !fileName ||
+      !mimeType ||
+      size === null ||
+      contentBuffer === null ||
+      contentBuffer.byteLength !== size
+    ) {
+      reply.code(400);
+
+      return { error: "Attachment metadata is invalid" };
+    }
+
+    const workspaceAttachments =
+      attachments.get(request.params.workspaceId) ?? new Map<string, TaskAttachment>();
+    const now = new Date().toISOString();
+    const id = `attachment-${workspaceAttachments.size + 1}-${slugifyWorkspaceId(fileName)}`;
+    const storageId = `cloud:${request.params.workspaceId}:${request.params.taskId}:${id}`;
+    const routePath = `/api/v1/workspaces/${encodeURIComponent(
+      request.params.workspaceId
+    )}/tasks/${encodeURIComponent(request.params.taskId)}/attachments/${encodeURIComponent(id)}`;
+    const attachment: TaskAttachment = {
+      id,
+      workspaceId: request.params.workspaceId,
+      taskId: request.params.taskId,
+      name,
+      fileName,
+      mimeType,
+      size,
+      available: true,
+      sourceType: "cloud",
+      storageId,
+      previewUrl: `${routePath}/preview`,
+      downloadUrl: `${routePath}/download`,
+      checksum,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null
+    };
+
+    workspaceAttachments.set(attachment.id, attachment);
+    attachments.set(request.params.workspaceId, workspaceAttachments);
+    const workspaceAttachmentContents =
+      attachmentContents.get(request.params.workspaceId) ?? new Map<string, Buffer>();
+    workspaceAttachmentContents.set(attachment.id, contentBuffer);
+    attachmentContents.set(request.params.workspaceId, workspaceAttachmentContents);
+    persistAttachments(attachmentStorage, attachments, attachmentContents);
+    reply.code(201);
+
+    return { attachment };
+  });
+
+  app.get<{
+    Params: { workspaceId: string; taskId: string; attachmentId: string };
+  }>(
+    "/api/v1/workspaces/:workspaceId/tasks/:taskId/attachments/:attachmentId/preview",
+    async (request, reply) => {
+      return sendAttachmentContent(request.params, reply, attachments, attachmentContents, false);
+    }
+  );
+
+  app.get<{
+    Params: { workspaceId: string; taskId: string; attachmentId: string };
+  }>(
+    "/api/v1/workspaces/:workspaceId/tasks/:taskId/attachments/:attachmentId/download",
+    async (request, reply) => {
+      return sendAttachmentContent(request.params, reply, attachments, attachmentContents, true);
+    }
+  );
+
+  app.delete<{
+    Params: { workspaceId: string; taskId: string; attachmentId: string };
+  }>(
+    "/api/v1/workspaces/:workspaceId/tasks/:taskId/attachments/:attachmentId",
+    async (request, reply) => {
+      const workspaceAttachments = attachments.get(request.params.workspaceId);
+      const attachment = workspaceAttachments?.get(request.params.attachmentId);
+
+      if (!workspaceAttachments || !attachment || attachment.taskId !== request.params.taskId) {
+        reply.code(404);
+
+        return { error: "Attachment not found" };
+      }
+
+      const deletedAttachment: TaskAttachment = {
+        ...attachment,
+        available: false,
+        updatedAt: new Date().toISOString(),
+        deletedAt: attachment.deletedAt ?? new Date().toISOString()
+      };
+      workspaceAttachments.set(deletedAttachment.id, deletedAttachment);
+      persistAttachments(attachmentStorage, attachments, attachmentContents);
+
+      return { attachment: deletedAttachment };
+    }
+  );
+
   app.get<{ Params: { workspaceId: string } }>(
     "/api/v1/sync/snapshot/:workspaceId",
     async (request): Promise<SnapshotResponse> => {
@@ -499,6 +666,7 @@ export function buildServer() {
       store.set(request.body.workspaceId, nextWorkspaceTasks);
       const nextCursorValue = (cursors.get(request.body.workspaceId) ?? 0) + 1;
       cursors.set(request.body.workspaceId, nextCursorValue);
+      persistTasks(taskStorage, store, cursors);
 
       reply.code(200);
 
@@ -590,6 +758,7 @@ export function buildServer() {
       store.set(request.body.workspaceId, nextWorkspaceTasks);
       const nextCursorValue = (cursors.get(request.body.workspaceId) ?? 0) + 1;
       cursors.set(request.body.workspaceId, nextCursorValue);
+      persistTasks(taskStorage, store, cursors);
 
       reply.code(200);
 
@@ -664,6 +833,309 @@ function normalizeRequiredName(value: unknown): string | null {
 
   const normalizedValue = value.trim();
   return normalizedValue ? normalizedValue : null;
+}
+
+function normalizeAttachmentSize(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return null;
+  }
+
+  return value;
+}
+
+function normalizeAttachmentContent(value: unknown): Buffer | null {
+  if (typeof value !== "string" || value.length === 0) {
+    return null;
+  }
+
+  const normalizedValue = value.trim();
+
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(normalizedValue) || normalizedValue.length % 4 !== 0) {
+    return null;
+  }
+
+  try {
+    const content = Buffer.from(normalizedValue, "base64");
+
+    if (content.toString("base64") !== normalizedValue) {
+      return null;
+    }
+
+    return content;
+  } catch {
+    return null;
+  }
+}
+
+interface TaskStorage {
+  indexPath: string;
+}
+
+interface PersistedTaskWorkspace {
+  cursor: number;
+  tasks: TaskRecord[];
+  workspaceId: string;
+}
+
+function createTaskStorage(storageDir: string): TaskStorage {
+  mkdirSync(storageDir, { recursive: true });
+
+  return {
+    indexPath: join(storageDir, "tasks.json")
+  };
+}
+
+function loadPersistedTasks(
+  storage: TaskStorage,
+  store: TaskStore,
+  cursors: CursorStore
+) {
+  if (!existsSync(storage.indexPath)) {
+    return;
+  }
+
+  const workspaces = parsePersistedTaskWorkspaces(readFileSync(storage.indexPath, "utf8"));
+
+  for (const workspace of workspaces) {
+    store.set(
+      workspace.workspaceId,
+      new Map(workspace.tasks.map((task) => [task.id, task]))
+    );
+    cursors.set(workspace.workspaceId, workspace.cursor);
+  }
+}
+
+function persistTasks(
+  storage: TaskStorage | null,
+  store: TaskStore,
+  cursors: CursorStore
+) {
+  if (!storage) {
+    return;
+  }
+
+  const workspaceIds = new Set([...store.keys(), ...cursors.keys()]);
+  const workspaces = [...workspaceIds].map<PersistedTaskWorkspace>((workspaceId) => ({
+    workspaceId,
+    cursor: cursors.get(workspaceId) ?? 0,
+    tasks: [...(store.get(workspaceId)?.values() ?? [])]
+  }));
+
+  writeFileSync(storage.indexPath, `${JSON.stringify({ workspaces }, null, 2)}\n`);
+}
+
+function parsePersistedTaskWorkspaces(rawValue: string): PersistedTaskWorkspace[] {
+  try {
+    const parsedValue = JSON.parse(rawValue) as unknown;
+
+    if (!parsedValue || typeof parsedValue !== "object") {
+      return [];
+    }
+
+    const workspaces = (parsedValue as { workspaces?: unknown }).workspaces;
+
+    if (!Array.isArray(workspaces)) {
+      return [];
+    }
+
+    return workspaces.filter(isPersistedTaskWorkspace);
+  } catch {
+    return [];
+  }
+}
+
+function isPersistedTaskWorkspace(value: unknown): value is PersistedTaskWorkspace {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const workspace = value as Partial<PersistedTaskWorkspace>;
+
+  return (
+    typeof workspace.workspaceId === "string" &&
+    typeof workspace.cursor === "number" &&
+    Number.isInteger(workspace.cursor) &&
+    workspace.cursor >= 0 &&
+    Array.isArray(workspace.tasks) &&
+    workspace.tasks.every(isPersistedTaskRecord)
+  );
+}
+
+function isPersistedTaskRecord(value: unknown): value is TaskRecord {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const task = value as Partial<TaskRecord>;
+
+  return (
+    typeof task.id === "string" &&
+    typeof task.workspaceId === "string" &&
+    typeof task.title === "string" &&
+    typeof task.priority === "string" &&
+    typeof task.status === "string" &&
+    typeof task.pinned === "boolean" &&
+    typeof task.sortIndex === "number" &&
+    typeof task.attachmentCount === "number" &&
+    typeof task.hasAlert === "boolean" &&
+    typeof task.updatedAt === "string"
+  );
+}
+
+interface AttachmentStorage {
+  contentDir: string;
+  indexPath: string;
+}
+
+interface PersistedAttachmentRecord {
+  attachment: TaskAttachment;
+  contentFileName: string;
+}
+
+function createAttachmentStorage(storageDir: string): AttachmentStorage {
+  const contentDir = join(storageDir, "contents");
+  mkdirSync(contentDir, { recursive: true });
+
+  return {
+    contentDir,
+    indexPath: join(storageDir, "attachments.json")
+  };
+}
+
+function loadPersistedAttachments(
+  storage: AttachmentStorage,
+  attachments: AttachmentStore,
+  attachmentContents: AttachmentContentStore
+) {
+  if (!existsSync(storage.indexPath)) {
+    return;
+  }
+
+  const records = parsePersistedAttachmentRecords(readFileSync(storage.indexPath, "utf8"));
+
+  for (const record of records) {
+    const contentPath = join(storage.contentDir, record.contentFileName);
+
+    if (!existsSync(contentPath)) {
+      continue;
+    }
+
+    const workspaceAttachments =
+      attachments.get(record.attachment.workspaceId) ?? new Map<string, TaskAttachment>();
+    workspaceAttachments.set(record.attachment.id, record.attachment);
+    attachments.set(record.attachment.workspaceId, workspaceAttachments);
+
+    const workspaceAttachmentContents =
+      attachmentContents.get(record.attachment.workspaceId) ?? new Map<string, Buffer>();
+    workspaceAttachmentContents.set(record.attachment.id, readFileSync(contentPath));
+    attachmentContents.set(record.attachment.workspaceId, workspaceAttachmentContents);
+  }
+}
+
+function persistAttachments(
+  storage: AttachmentStorage | null,
+  attachments: AttachmentStore,
+  attachmentContents: AttachmentContentStore
+) {
+  if (!storage) {
+    return;
+  }
+
+  const records: PersistedAttachmentRecord[] = [];
+
+  for (const [workspaceId, workspaceAttachments] of attachments) {
+    for (const attachment of workspaceAttachments.values()) {
+      const content = attachmentContents.get(workspaceId)?.get(attachment.id);
+
+      if (!content) {
+        continue;
+      }
+
+      const contentFileName = formatAttachmentContentFileName(attachment);
+      writeFileSync(join(storage.contentDir, contentFileName), content);
+      records.push({
+        attachment,
+        contentFileName
+      });
+    }
+  }
+
+  writeFileSync(storage.indexPath, `${JSON.stringify(records, null, 2)}\n`);
+}
+
+function parsePersistedAttachmentRecords(rawValue: string): PersistedAttachmentRecord[] {
+  try {
+    const parsedValue = JSON.parse(rawValue) as unknown;
+
+    if (!Array.isArray(parsedValue)) {
+      return [];
+    }
+
+    return parsedValue.filter(isPersistedAttachmentRecord);
+  } catch {
+    return [];
+  }
+}
+
+function isPersistedAttachmentRecord(value: unknown): value is PersistedAttachmentRecord {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const record = value as Partial<PersistedAttachmentRecord>;
+
+  return (
+    typeof record.contentFileName === "string" &&
+    !!record.attachment &&
+    typeof record.attachment === "object" &&
+    typeof record.attachment.id === "string" &&
+    typeof record.attachment.workspaceId === "string" &&
+    typeof record.attachment.taskId === "string"
+  );
+}
+
+function formatAttachmentContentFileName(attachment: TaskAttachment) {
+  return [
+    encodeURIComponent(attachment.workspaceId),
+    encodeURIComponent(attachment.taskId),
+    encodeURIComponent(attachment.id)
+  ].join("__");
+}
+
+function sendAttachmentContent(
+  params: { attachmentId: string; taskId: string; workspaceId: string },
+  reply: {
+    code: (statusCode: number) => unknown;
+    header: (name: string, value: string) => unknown;
+    send: (payload?: unknown) => unknown;
+  },
+  attachments: AttachmentStore,
+  attachmentContents: AttachmentContentStore,
+  asDownload: boolean
+) {
+  const attachment = attachments.get(params.workspaceId)?.get(params.attachmentId);
+  const content = attachmentContents.get(params.workspaceId)?.get(params.attachmentId);
+
+  if (
+    !attachment ||
+    !content ||
+    attachment.taskId !== params.taskId ||
+    attachment.deletedAt !== null
+  ) {
+    reply.code(404);
+    return { error: "Attachment not found" };
+  }
+
+  reply.header("Content-Type", attachment.mimeType);
+
+  if (asDownload) {
+    reply.header(
+      "Content-Disposition",
+      `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`
+    );
+  }
+
+  return reply.send(content);
 }
 
 function slugifyWorkspaceId(value: string): string {
@@ -753,7 +1225,17 @@ const isMainModule = process.argv[1]
   : false;
 
 if (isMainModule) {
-  const app = buildServer();
+  const storageDir = process.env.TASKLIST_CLOUD_STORAGE_DIR;
+  const app = buildServer(
+    storageDir
+      ? {
+          attachmentStorageDir: join(storageDir, "attachments"),
+          taskStorageDir: join(storageDir, "tasks")
+        }
+      : process.env.TASKLIST_ATTACHMENT_STORAGE_DIR
+        ? { attachmentStorageDir: process.env.TASKLIST_ATTACHMENT_STORAGE_DIR }
+      : {}
+  );
 
   app
     .listen({

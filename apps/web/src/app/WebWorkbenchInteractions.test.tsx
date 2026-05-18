@@ -16,14 +16,20 @@ const {
   fetchWorkspaceVersionsMock,
   createWorkspaceVersionMock,
   renameWorkspaceVersionMock,
-  archiveWorkspaceVersionMock
+  archiveWorkspaceVersionMock,
+  createTaskAttachmentMock,
+  deleteTaskAttachmentMock,
+  fetchTaskAttachmentsMock
 } = vi.hoisted(() => ({
   fetchWorkspaceRoleMock: vi.fn(),
   fetchWorkspacesMock: vi.fn(),
   fetchWorkspaceVersionsMock: vi.fn(),
   createWorkspaceVersionMock: vi.fn(),
   renameWorkspaceVersionMock: vi.fn(),
-  archiveWorkspaceVersionMock: vi.fn()
+  archiveWorkspaceVersionMock: vi.fn(),
+  createTaskAttachmentMock: vi.fn(),
+  deleteTaskAttachmentMock: vi.fn(),
+  fetchTaskAttachmentsMock: vi.fn()
 }));
 
 vi.mock("../lib/workspaceRoleClient", () => ({
@@ -38,6 +44,12 @@ vi.mock("../lib/workspaceAdminClient", () => ({
   fetchWorkspaces: fetchWorkspacesMock,
   renameWorkspace: vi.fn(),
   renameWorkspaceVersion: renameWorkspaceVersionMock
+}));
+
+vi.mock("../lib/attachmentClient", () => ({
+  createTaskAttachment: createTaskAttachmentMock,
+  deleteTaskAttachment: deleteTaskAttachmentMock,
+  fetchTaskAttachments: fetchTaskAttachmentsMock
 }));
 
 function createDeferredResponse<T>() {
@@ -133,6 +145,25 @@ describe("WebWorkbench interactions", () => {
       createdAt: "2026-05-14T08:00:00.000Z",
       updatedAt: "2026-05-18T08:05:00.000Z"
     });
+    fetchTaskAttachmentsMock.mockResolvedValue([]);
+    createTaskAttachmentMock.mockResolvedValue({
+      id: "attachment-1",
+      workspaceId: "ws-web",
+      taskId: "task-2",
+      name: "粘贴附件.md",
+      fileName: "粘贴附件.md",
+      mimeType: "text/markdown",
+      size: 7,
+      available: true,
+      sourceType: "cloud",
+      storageId: "cloud:ws-web:task-2:attachment-1",
+      previewUrl: "/preview",
+      downloadUrl: "/download",
+      checksum: null,
+      createdAt: "2026-05-18T08:00:00.000Z",
+      updatedAt: "2026-05-18T08:00:00.000Z",
+      deletedAt: null
+    });
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -146,6 +177,9 @@ describe("WebWorkbench interactions", () => {
     createWorkspaceVersionMock.mockReset();
     renameWorkspaceVersionMock.mockReset();
     archiveWorkspaceVersionMock.mockReset();
+    createTaskAttachmentMock.mockReset();
+    deleteTaskAttachmentMock.mockReset();
+    fetchTaskAttachmentsMock.mockReset();
     localStorage.clear();
   });
 

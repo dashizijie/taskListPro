@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 
@@ -30,6 +33,7 @@ const validMessage = {
 
 describe("cloud routes", () => {
   let app: FastifyInstance;
+  const tempDirs: string[] = [];
 
   beforeEach(() => {
     app = buildServer();
@@ -37,6 +41,10 @@ describe("cloud routes", () => {
 
   afterEach(async () => {
     await app.close();
+
+    for (const tempDir of tempDirs.splice(0)) {
+      await rm(tempDir, { force: true, recursive: true });
+    }
   });
 
   it("returns a health response", async () => {
@@ -339,6 +347,199 @@ describe("cloud routes", () => {
     });
   });
 
+  it("creates, lists, and soft-deletes task attachment metadata", async () => {
+    const attachmentContent = Buffer.from("# Hello attachment", "utf8");
+    const emptyListResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments"
+    });
+
+    expect(emptyListResponse.statusCode).toBe(200);
+    expect(emptyListResponse.json()).toEqual({
+      workspaceId: "ws-web",
+      taskId: "task-1",
+      attachments: []
+    });
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments",
+      payload: {
+        name: "需求说明.md",
+        fileName: "需求说明.md",
+        mimeType: "text/markdown",
+        size: attachmentContent.byteLength,
+        checksum: "sha256:abc",
+        contentBase64: attachmentContent.toString("base64")
+      }
+    });
+
+    expect(createResponse.statusCode).toBe(201);
+    expect(createResponse.json()).toEqual({
+      attachment: expect.objectContaining({
+        workspaceId: "ws-web",
+        taskId: "task-1",
+        name: "需求说明.md",
+        fileName: "需求说明.md",
+        mimeType: "text/markdown",
+        size: attachmentContent.byteLength,
+        available: true,
+        sourceType: "cloud",
+        checksum: "sha256:abc",
+        deletedAt: null
+      })
+    });
+    expect(createResponse.json().attachment.previewUrl).toContain(
+      "/api/v1/workspaces/ws-web/tasks/task-1/attachments/"
+    );
+    expect(createResponse.json().attachment.downloadUrl).toContain(
+      "/api/v1/workspaces/ws-web/tasks/task-1/attachments/"
+    );
+
+    const attachmentId = createResponse.json().attachment.id;
+    const previewResponse = await app.inject({
+      method: "GET",
+      url: `/api/v1/workspaces/ws-web/tasks/task-1/attachments/${attachmentId}/preview`
+    });
+
+    expect(previewResponse.statusCode).toBe(200);
+    expect(previewResponse.headers["content-type"]).toContain("text/markdown");
+    expect(previewResponse.body).toBe("# Hello attachment");
+
+    const downloadResponse = await app.inject({
+      method: "GET",
+      url: `/api/v1/workspaces/ws-web/tasks/task-1/attachments/${attachmentId}/download`
+    });
+
+    expect(downloadResponse.statusCode).toBe(200);
+    expect(downloadResponse.headers["content-disposition"]).toContain(
+      encodeURIComponent("需求说明.md")
+    );
+    expect(downloadResponse.body).toBe("# Hello attachment");
+
+    const listResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments"
+    });
+
+    expect(listResponse.statusCode).toBe(200);
+    expect(listResponse.json()).toEqual({
+      workspaceId: "ws-web",
+      taskId: "task-1",
+      attachments: [
+        expect.objectContaining({
+          id: attachmentId,
+          name: "需求说明.md",
+          deletedAt: null
+        })
+      ]
+    });
+
+    const deleteResponse = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/workspaces/ws-web/tasks/task-1/attachments/${attachmentId}`
+    });
+
+    expect(deleteResponse.statusCode).toBe(200);
+    expect(deleteResponse.json()).toEqual({
+      attachment: expect.objectContaining({
+        id: attachmentId,
+        deletedAt: expect.any(String)
+      })
+    });
+
+    const afterDeleteResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments"
+    });
+
+    expect(afterDeleteResponse.statusCode).toBe(200);
+    expect(afterDeleteResponse.json()).toEqual({
+      workspaceId: "ws-web",
+      taskId: "task-1",
+      attachments: []
+    });
+
+    const deletedPreviewResponse = await app.inject({
+      method: "GET",
+      url: `/api/v1/workspaces/ws-web/tasks/task-1/attachments/${attachmentId}/preview`
+    });
+
+    expect(deletedPreviewResponse.statusCode).toBe(404);
+  });
+
+  it("serves attachment content from durable storage after a server restart", async () => {
+    const storageDir = await mkdtemp(join(tmpdir(), "tasklist-cloud-attachments-"));
+    const attachmentContent = Buffer.from("restart-safe text", "utf8");
+    tempDirs.push(storageDir);
+    await app.close();
+
+    app = buildServer({ attachmentStorageDir: storageDir });
+
+    const createResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments",
+      payload: {
+        name: "重启后可读.txt",
+        fileName: "重启后可读.txt",
+        mimeType: "text/plain",
+        size: attachmentContent.byteLength,
+        contentBase64: attachmentContent.toString("base64")
+      }
+    });
+
+    expect(createResponse.statusCode).toBe(201);
+    const attachmentId = createResponse.json().attachment.id;
+    await app.close();
+
+    app = buildServer({ attachmentStorageDir: storageDir });
+
+    const previewResponse = await app.inject({
+      method: "GET",
+      url: `/api/v1/workspaces/ws-web/tasks/task-1/attachments/${attachmentId}/preview`
+    });
+
+    expect(previewResponse.statusCode).toBe(200);
+    expect(previewResponse.headers["content-type"]).toContain("text/plain");
+    expect(previewResponse.body).toBe("restart-safe text");
+  });
+
+  it("rejects attachment uploads with invalid content encoding or mismatched size", async () => {
+    const invalidBase64Response = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments",
+      payload: {
+        name: "坏内容.txt",
+        fileName: "坏内容.txt",
+        mimeType: "text/plain",
+        size: 4,
+        contentBase64: "not-valid-base64!"
+      }
+    });
+
+    expect(invalidBase64Response.statusCode).toBe(400);
+    expect(invalidBase64Response.json()).toEqual({
+      error: "Attachment metadata is invalid"
+    });
+
+    const mismatchedSizeResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces/ws-web/tasks/task-1/attachments",
+      payload: {
+        name: "大小不符.txt",
+        fileName: "大小不符.txt",
+        mimeType: "text/plain",
+        size: 999,
+        contentBase64: Buffer.from("actual content", "utf8").toString("base64")
+      }
+    });
+
+    expect(mismatchedSizeResponse.statusCode).toBe(400);
+    expect(mismatchedSizeResponse.json()).toEqual({
+      error: "Attachment metadata is invalid"
+    });
+  });
+
   it("stores task upserts in memory and serves snapshots by workspace", async () => {
     const upsertResponse = await app.inject({
       method: "POST",
@@ -381,6 +582,46 @@ describe("cloud routes", () => {
           hasAlert: false,
           updatedAt: "2026-05-14T10:00:00.000Z"
         }
+      ]
+    });
+  });
+
+  it("serves task snapshots from durable storage after a server restart", async () => {
+    const storageDir = await mkdtemp(join(tmpdir(), "tasklist-cloud-tasks-"));
+    tempDirs.push(storageDir);
+    await app.close();
+
+    app = buildServer({ taskStorageDir: storageDir });
+
+    const upsertResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/sync/upsert",
+      payload: {
+        workspaceId: "ws-1",
+        messages: [validMessage]
+      }
+    });
+
+    expect(upsertResponse.statusCode).toBe(200);
+    await app.close();
+
+    app = buildServer({ taskStorageDir: storageDir });
+
+    const snapshotResponse = await app.inject({
+      method: "GET",
+      url: "/api/v1/sync/snapshot/ws-1"
+    });
+
+    expect(snapshotResponse.statusCode).toBe(200);
+    expect(snapshotResponse.json()).toEqual({
+      workspaceId: "ws-1",
+      cursor: "ws-1:1",
+      tasks: [
+        expect.objectContaining({
+          id: "task-1",
+          title: "Sync this task",
+          updatedAt: "2026-05-14T10:00:00.000Z"
+        })
       ]
     });
   });

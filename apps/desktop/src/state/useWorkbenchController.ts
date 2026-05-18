@@ -13,6 +13,7 @@ export function useWorkbenchController(deps: {
     tasks: PersistedTaskRecord[];
     syncState: PersistedSyncState;
   }>;
+  autoSyncIntervalMs?: number;
   assignmentDirectoryRepository: {
     loadCached(workspaceId: string): Promise<AssignmentTarget[]>;
     refresh(workspaceId: string): Promise<{
@@ -168,6 +169,20 @@ export function useWorkbenchController(deps: {
     };
   }, [deps.database, runSync, refreshAssignmentDirectory, deps.workspaceId]);
 
+  useEffect(() => {
+    if (!deps.autoSyncIntervalMs || deps.autoSyncIntervalMs <= 0) {
+      return undefined;
+    }
+
+    const intervalId = window.setInterval(() => {
+      void runSync();
+    }, deps.autoSyncIntervalMs);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [deps.autoSyncIntervalMs, runSync]);
+
   const updateTaskAssignee = useCallback(
     async (
       taskId: string,
@@ -246,6 +261,30 @@ export function useWorkbenchController(deps: {
         const updatedTask: PersistedTaskRecord = {
           ...currentTask,
           title,
+          dirty: true,
+          updatedAt: nowRef.current()
+        };
+
+        setTasks((currentTasks) =>
+          currentTasks.map((task) => (task.id === taskId ? updatedTask : task))
+        );
+
+        await deps.database.upsertTask(updatedTask, {
+          dirty: true,
+          lastSyncedAt: updatedTask.lastSyncedAt
+        });
+        await runSync();
+      },
+      async updateTaskAttachmentCount(taskId: string, attachmentCount: number) {
+        const currentTask = tasksRef.current.find((task) => task.id === taskId);
+
+        if (!currentTask || !Number.isInteger(attachmentCount) || attachmentCount < 0) {
+          return;
+        }
+
+        const updatedTask: PersistedTaskRecord = {
+          ...currentTask,
+          attachmentCount,
           dirty: true,
           updatedAt: nowRef.current()
         };

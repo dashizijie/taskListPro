@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
+import type { AssignmentTarget, TaskAttachment, TaskRecord } from "@tasklist/core";
 
 import { TaskDetailPanel } from "./TaskDetailPanel";
 
@@ -37,6 +37,28 @@ function createTarget(overrides?: Partial<AssignmentTarget>): AssignmentTarget {
     lastSeenAt: "2026-05-15T08:10:00.000Z",
     isCurrent: false,
     sortOrder: 20,
+    ...overrides
+  };
+}
+
+function createAttachment(overrides?: Partial<TaskAttachment>): TaskAttachment {
+  return {
+    id: "attachment-1",
+    workspaceId: "ws-web",
+    taskId: "task-1",
+    name: "需求说明.md",
+    fileName: "需求说明.md",
+    mimeType: "text/markdown",
+    size: 42,
+    available: true,
+    sourceType: "cloud",
+    storageId: "cloud:ws-web:task-1:attachment-1",
+    previewUrl: "/preview",
+    downloadUrl: "/download",
+    checksum: null,
+    createdAt: "2026-05-18T08:00:00.000Z",
+    updatedAt: "2026-05-18T08:00:00.000Z",
+    deletedAt: null,
     ...overrides
   };
 }
@@ -249,6 +271,108 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(await screen.findByText("详情更新失败，请重试")).toBeInTheDocument();
   });
 
+  it("submits the latest title draft alongside priority and status changes", async () => {
+    const onUpdateTaskDetails = vi.fn();
+
+    render(
+      <TaskDetailPanel
+        task={createTask({ title: "待编辑任务" })}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={onUpdateTaskDetails}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    fireEvent.change(await screen.findByLabelText("任务标题"), {
+      target: {
+        value: "已编辑任务"
+      }
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "任务优先级" }), {
+      target: {
+        value: "S"
+      }
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "任务状态" }), {
+      target: {
+        value: "doing"
+      }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "保存详情" }));
+
+    expect(onUpdateTaskDetails).toHaveBeenCalledWith("task-1", {
+      title: "已编辑任务",
+      priority: "S",
+      status: "doing"
+    });
+  });
+
+  it("keeps an active title draft when the selected task refreshes in the background", async () => {
+    const { rerender } = render(
+      <TaskDetailPanel
+        task={createTask({ title: "远端标题 A" })}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    const titleInput = await screen.findByLabelText("任务标题");
+    fireEvent.change(titleInput, {
+      target: {
+        value: "我正在输入的标题"
+      }
+    });
+
+    rerender(
+      <TaskDetailPanel
+        task={createTask({
+          title: "远端标题 B",
+          updatedAt: "2026-05-15T08:01:00.000Z"
+        })}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    expect(screen.getByLabelText("任务标题")).toHaveValue("我正在输入的标题");
+    expect(screen.getByText("这条任务有远端更新，保存前请留意。")).toBeInTheDocument();
+  });
+
   it("confirms before deleting the selected task", async () => {
     const onDeleteTask = vi.fn();
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -346,6 +470,138 @@ describe("TaskDetailPanel assignment surface", () => {
     expect(onUpdateTaskDetails).toHaveBeenCalledWith("task-1", {
       attachmentCount: 1
     });
+  });
+
+  it("renders synced attachments and deletes an attachment record", async () => {
+    const onDeleteTaskAttachment = vi.fn();
+
+    render(
+      <TaskDetailPanel
+        task={createTask({ attachmentCount: 1 })}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        attachmentState="attachments-ready"
+        attachmentMessage="附件已同步"
+        selectedTaskAttachments={[createAttachment()]}
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTaskAttachment={onDeleteTaskAttachment}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("需求说明.md")).toBeInTheDocument();
+    expect(screen.getByText(/42 B/)).toBeInTheDocument();
+    expect(screen.getByText("附件已同步")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "预览 需求说明.md" })).toHaveAttribute(
+      "href",
+      "/preview"
+    );
+    expect(screen.getByRole("link", { name: "下载 需求说明.md" })).toHaveAttribute(
+      "href",
+      "/download"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "删除附件 需求说明.md" }));
+
+    expect(onDeleteTaskAttachment).toHaveBeenCalledWith("task-1", "attachment-1");
+  });
+
+  it("renders inline previews for synced image and PDF attachments", async () => {
+    render(
+      <TaskDetailPanel
+        task={createTask({ attachmentCount: 2 })}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        attachmentState="attachments-ready"
+        selectedTaskAttachments={[
+          createAttachment({
+            id: "attachment-image",
+            name: "截图.png",
+            fileName: "截图.png",
+            mimeType: "image/png",
+            previewUrl: "/preview-image",
+            downloadUrl: "/download-image"
+          }),
+          createAttachment({
+            id: "attachment-pdf",
+            name: "需求说明.pdf",
+            fileName: "需求说明.pdf",
+            mimeType: "application/pdf",
+            previewUrl: "/preview-pdf",
+            downloadUrl: "/download-pdf"
+          })
+        ]}
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTaskAttachment={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("img", { name: "同步附件图片预览：截图.png" })).toHaveAttribute(
+      "src",
+      "/preview-image"
+    );
+    expect(screen.getByTitle("同步附件 PDF 预览：需求说明.pdf")).toHaveAttribute(
+      "src",
+      "/preview-pdf"
+    );
+  });
+
+  it("loads a synced text attachment preview on demand", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      text: vi.fn().mockResolvedValue("# 需求说明\n第一步：确认同步范围")
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <TaskDetailPanel
+        task={createTask({ attachmentCount: 1 })}
+        assignmentTargets={[]}
+        assignmentState="ready"
+        attachmentState="attachments-ready"
+        selectedTaskAttachments={[createAttachment()]}
+        assignmentMessage={null}
+        taskDetailsMessage={null}
+        assignmentDisabled={false}
+        currentUserAssignmentDisabled={false}
+        taskDetailsDisabled={false}
+        onAssignToCurrentUser={vi.fn()}
+        onAssignTask={vi.fn()}
+        onClearTaskAssignee={vi.fn()}
+        onRetryAssignmentDirectory={vi.fn()}
+        onUpdateTaskDetails={vi.fn()}
+        onDeleteTaskAttachment={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onMoveTaskToTop={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "查看文本预览 需求说明.md" }));
+
+    expect(await screen.findByText("文本预览内容")).toBeInTheDocument();
+    expect(screen.getByText(/第一步：确认同步范围/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/preview");
   });
 
   it("shows an unsupported type message when adding an unsupported attachment", async () => {

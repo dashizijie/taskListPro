@@ -1,19 +1,28 @@
 import { useEffect, useRef } from "react";
 import type { TaskRecord } from "../domain/types";
-import { formatAssigneeName } from "@tasklist/core";
+import { formatAssigneeName, type TaskAttachment } from "@tasklist/core";
 
 interface TaskDetailDrawerProps {
+  attachmentMessage?: string | null;
+  attachments?: TaskAttachment[];
+  attachmentState?: "idle" | "loading" | "ready" | "error";
   isOpen: boolean;
   task: TaskRecord | null;
+  onAttachFile?: (file: File) => void;
   onClose: () => void;
 }
 
 export function TaskDetailDrawer({
+  attachmentMessage = null,
+  attachments = [],
+  attachmentState = "idle",
   isOpen,
+  onAttachFile,
   task,
   onClose
 }: TaskDetailDrawerProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isOpen && task) {
@@ -50,6 +59,65 @@ export function TaskDetailDrawer({
           <section className="task-drawer__section">
             <h3>附件</h3>
             <p>已关联 {task.attachmentCount} 个文件</p>
+            {attachmentState === "loading" ? (
+              <p>正在加载附件列表</p>
+            ) : null}
+            {attachmentState === "error" ? (
+              <p>{attachmentMessage ?? "附件列表暂不可用"}</p>
+            ) : null}
+            {attachmentState !== "loading" && attachments.length > 0 ? (
+              <ul className="task-drawer__attachment-list">
+                {attachments.map((attachment) => (
+                  <li key={attachment.id} className="task-drawer__attachment-item">
+                    <span>{attachment.name}</span>
+                    <span className="task-drawer__attachment-actions">
+                      {attachment.previewUrl ? (
+                        <a
+                          href={attachment.previewUrl}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {`预览 ${attachment.name}`}
+                        </a>
+                      ) : null}
+                      {attachment.downloadUrl ? (
+                        <a
+                          href={attachment.downloadUrl}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {`下载 ${attachment.name}`}
+                        </a>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {onAttachFile ? (
+              <div className="task-drawer__attachment-upload">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  上传附件
+                </button>
+                <input
+                  ref={fileInputRef}
+                  aria-label="选择附件上传"
+                  className="task-drawer__file-input"
+                  type="file"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0] ?? null;
+
+                    if (file) {
+                      onAttachFile(file);
+                      event.currentTarget.value = "";
+                    }
+                  }}
+                />
+              </div>
+            ) : null}
           </section>
 
           <section className="task-drawer__section">

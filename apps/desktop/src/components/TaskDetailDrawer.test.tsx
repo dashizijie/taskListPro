@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { TaskAttachment } from "@tasklist/core";
 
 import { TaskDetailDrawer } from "./TaskDetailDrawer";
 
@@ -35,6 +36,53 @@ describe("TaskDetailDrawer", () => {
     expect(screen.getByText("分配")).toBeInTheDocument();
     expect(screen.getByText("版本")).toBeInTheDocument();
     expect(screen.getByText("同步状态")).toBeInTheDocument();
+  });
+
+  it("shows synced cloud attachments with preview and download links", () => {
+    render(
+      <TaskDetailDrawer
+        isOpen
+        task={createTask({ attachmentCount: 1 })}
+        attachments={[createAttachment()]}
+        attachmentState="ready"
+        onClose={() => {}}
+      />
+    );
+
+    expect(screen.getByText("需求说明.md")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "预览 需求说明.md" })).toHaveAttribute(
+      "href",
+      "/preview"
+    );
+    expect(screen.getByRole("link", { name: "下载 需求说明.md" })).toHaveAttribute(
+      "href",
+      "/download"
+    );
+  });
+
+  it("shows attachment loading and error states", () => {
+    const { rerender } = render(
+      <TaskDetailDrawer
+        isOpen
+        task={createTask({ attachmentCount: 1 })}
+        attachmentState="loading"
+        onClose={() => {}}
+      />
+    );
+
+    expect(screen.getByText("正在加载附件列表")).toBeInTheDocument();
+
+    rerender(
+      <TaskDetailDrawer
+        isOpen
+        task={createTask({ attachmentCount: 1 })}
+        attachmentMessage="附件列表暂不可用"
+        attachmentState="error"
+        onClose={() => {}}
+      />
+    );
+
+    expect(screen.getByText("附件列表暂不可用")).toBeInTheDocument();
   });
 
   it("renders historical self-assignee display names as the neutral current account label", () => {
@@ -128,3 +176,45 @@ describe("TaskDetailDrawer", () => {
     ).toHaveFocus();
   });
 });
+
+function createTask(overrides = {}) {
+  return {
+    id: "task-1",
+    workspaceId: "ws-desktop",
+    title: "交付高密度工作台外壳",
+    priority: "S" as const,
+    status: "doing" as const,
+    pinned: true,
+    sortIndex: 10,
+    assigneeId: "me",
+    assigneeName: "当前账号",
+    versionId: "v1-0",
+    versionName: "v1.0",
+    attachmentCount: 2,
+    hasAlert: false,
+    updatedAt: "2026-05-14T10:00:00.000Z",
+    ...overrides
+  };
+}
+
+function createAttachment(overrides?: Partial<TaskAttachment>): TaskAttachment {
+  return {
+    id: "attachment-1",
+    workspaceId: "ws-desktop",
+    taskId: "task-1",
+    name: "需求说明.md",
+    fileName: "需求说明.md",
+    mimeType: "text/markdown",
+    size: 42,
+    available: true,
+    sourceType: "cloud",
+    storageId: "cloud:ws-desktop:task-1:attachment-1",
+    previewUrl: "/preview",
+    downloadUrl: "/download",
+    checksum: null,
+    createdAt: "2026-05-18T08:00:00.000Z",
+    updatedAt: "2026-05-18T08:00:00.000Z",
+    deletedAt: null,
+    ...overrides
+  };
+}

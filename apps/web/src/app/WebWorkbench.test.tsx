@@ -12,6 +12,22 @@ import { App } from "../App";
 import { WebWorkbench } from "./WebWorkbench";
 import { filterTasks } from "@tasklist/core";
 
+const {
+  createTaskAttachmentMock,
+  deleteTaskAttachmentMock,
+  fetchTaskAttachmentsMock
+} = vi.hoisted(() => ({
+  createTaskAttachmentMock: vi.fn(),
+  deleteTaskAttachmentMock: vi.fn(),
+  fetchTaskAttachmentsMock: vi.fn()
+}));
+
+vi.mock("../lib/attachmentClient", () => ({
+  createTaskAttachment: createTaskAttachmentMock,
+  deleteTaskAttachment: deleteTaskAttachmentMock,
+  fetchTaskAttachments: fetchTaskAttachmentsMock
+}));
+
 function getTaskList() {
   return screen.getByRole("list", { name: "筛选后的任务" });
 }
@@ -36,12 +52,16 @@ describe("WebWorkbench", () => {
 
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
+    fetchTaskAttachmentsMock.mockResolvedValue([]);
   });
 
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     fetchMock.mockReset();
+    createTaskAttachmentMock.mockReset();
+    deleteTaskAttachmentMock.mockReset();
+    fetchTaskAttachmentsMock.mockReset();
     localStorage.clear();
   });
 

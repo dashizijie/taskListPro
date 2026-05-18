@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AssignmentTarget, TaskRecord } from "@tasklist/core";
 
@@ -30,6 +30,7 @@ const noopAssignmentDirectoryRepository: AssignmentDirectoryRepository = {
 
 function ControllerHarness(props: {
   database: ReturnType<typeof createDesktopDatabase>;
+  autoSyncIntervalMs?: number;
   renameTaskId?: string;
   assignmentDirectoryRepository?: AssignmentDirectoryRepository;
   syncWorkspace: (workspaceId: string) => Promise<SyncResult>;
@@ -41,7 +42,10 @@ function ControllerHarness(props: {
     syncWorkspace: props.syncWorkspace,
     assignmentDirectoryRepository:
       props.assignmentDirectoryRepository ?? noopAssignmentDirectoryRepository,
-    now: () => "2026-05-14T14:00:00.000Z"
+    now: () => "2026-05-14T14:00:00.000Z",
+    ...(props.autoSyncIntervalMs === undefined
+      ? {}
+      : { autoSyncIntervalMs: props.autoSyncIntervalMs })
   });
 
   return (
@@ -63,6 +67,13 @@ function ControllerHarness(props: {
       </button>
       <button onClick={() => void controller.actions.clearTaskAssignee("task-1")}>
         ClearAssignee
+      </button>
+      <button
+        onClick={() =>
+          void controller.actions.updateTaskAttachmentCount("task-1", 3)
+        }
+      >
+        UpdateAttachmentCount
       </button>
       {controller.state.assignmentTargets.map((target) => (
         <div key={target.id}>
@@ -123,6 +134,11 @@ async function settleSync(
 }
 
 describe("useWorkbenchController", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
   it("hydrates from local SQLite-backed tasks before Cloud sync finishes", async () => {
     const database = createDesktopDatabase(createMemorySqlExecutor());
     await database.initialize();
@@ -369,6 +385,117 @@ describe("useWorkbenchController", () => {
     });
   });
 
+  it("automatically pulls a fresh snapshot on the configured interval", async () => {
+    const database = createDesktopDatabase(createMemorySqlExecutor());
+    await database.initialize();
+    const syncWorkspace = vi
+      .fn()
+      .mockImplementationOnce(async () => settleSync(database, "ws-desktop:1"))
+      .mockImplementationOnce(async () => {
+        await database.upsertTask(
+          {
+            id: "task-remote",
+            workspaceId: "ws-desktop",
+            title: "后台同步来的任务",
+            priority: "B",
+            status: "todo",
+            pinned: false,
+            sortIndex: 20,
+            assigneeId: null,
+            assigneeName: null,
+            versionId: null,
+            versionName: null,
+            attachmentCount: 0,
+            hasAlert: false,
+            updatedAt: "2026-05-14T14:02:00.000Z"
+          },
+          { dirty: false, lastSyncedAt: "2026-05-14T14:02:00.000Z" }
+        );
+        return settleSync(database, "ws-desktop:2");
+      })
+      .mockImplementation(async () => settleSync(database, "ws-desktop:next"));
+
+    const view = render(
+      <ControllerHarness
+        autoSyncIntervalMs={20}
+        database={database}
+        syncWorkspace={syncWorkspace}
+      />
+    );
+
+    await waitFor(() => {
+      expect(syncWorkspace.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+    expect(screen.getByText("后台同步来的任务")).toBeInTheDocument();
+    view.unmount();
+  });
+
+  it("queues automatic sync behind an in-flight mutation sync instead of running concurrently", async () => {
+    const database = createDesktopDatabase(createMemorySqlExecutor());
+    await database.initialize();
+    await database.upsertTask(
+      {
+        id: "task-1",
+        workspaceId: "ws-desktop",
+        title: "已有任务",
+        priority: "C",
+        status: "todo",
+        pinned: false,
+        sortIndex: 10,
+        assigneeId: "me",
+        assigneeName: "当前账号",
+        versionId: null,
+        versionName: null,
+        attachmentCount: 0,
+        hasAlert: false,
+        updatedAt: "2026-05-14T14:00:00.000Z"
+      },
+      { dirty: false, lastSyncedAt: null }
+    );
+
+    const deferredSync = createDeferred<SyncResult>();
+    const syncWorkspace = vi
+      .fn()
+      .mockImplementationOnce(async () => settleSync(database, "ws-desktop:1"))
+      .mockImplementationOnce(() => deferredSync.promise)
+      .mockImplementationOnce(async () => settleSync(database, "ws-desktop:3"))
+      .mockImplementation(async () => settleSync(database, "ws-desktop:next"));
+
+    const view = render(
+      <ControllerHarness
+        autoSyncIntervalMs={20}
+        database={database}
+        renameTaskId="task-1"
+        syncWorkspace={syncWorkspace}
+      />
+    );
+
+    await screen.findByText("已有任务");
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+
+    await waitFor(() => {
+      expect(syncWorkspace).toHaveBeenCalledTimes(2);
+    });
+
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+    });
+
+    expect(syncWorkspace).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("已重命名任务")).toBeInTheDocument();
+
+    await act(async () => {
+      deferredSync.resolve(await settleSync(database, "ws-desktop:2"));
+      await deferredSync.promise;
+    });
+
+    await waitFor(() => {
+      expect(syncWorkspace.mock.calls.length).toBeGreaterThanOrEqual(3);
+    });
+    view.unmount();
+  });
+
   it("preserves persisted sync cursor and time when the first startup sync fails", async () => {
     const database = createDesktopDatabase(createMemorySqlExecutor());
     await database.initialize();
@@ -550,6 +677,45 @@ describe("useWorkbenchController", () => {
       const [task] = await database.listTasks("ws-desktop");
       expect(task?.assigneeId).toBe(null);
       expect(task?.assigneeName).toBe(null);
+    });
+  });
+
+  it("updates attachment count through the existing task sync flow", async () => {
+    const database = createDesktopDatabase(createMemorySqlExecutor());
+    await database.initialize();
+    await database.upsertTask(
+      {
+        id: "task-1",
+        workspaceId: "ws-desktop",
+        title: "已有任务",
+        priority: "C",
+        status: "todo",
+        pinned: false,
+        sortIndex: 10,
+        assigneeId: null,
+        assigneeName: null,
+        versionId: null,
+        versionName: null,
+        attachmentCount: 1,
+        hasAlert: false,
+        updatedAt: "2026-05-15T08:00:00.000Z"
+      },
+      { dirty: false, lastSyncedAt: null }
+    );
+
+    render(
+      <ControllerHarness
+        database={database}
+        syncWorkspace={vi.fn().mockResolvedValue(await settleSync(database, "ws-desktop:1"))}
+      />
+    );
+
+    await screen.findByText("已有任务");
+    fireEvent.click(screen.getByRole("button", { name: "UpdateAttachmentCount" }));
+
+    await waitFor(async () => {
+      const [task] = await database.listTasks("ws-desktop");
+      expect(task?.attachmentCount).toBe(3);
     });
   });
 });

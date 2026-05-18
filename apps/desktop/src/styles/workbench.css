@@ -552,6 +552,57 @@
   color: var(--dt-text-main);
 }
 
+.task-drawer__attachment-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-drawer__attachment-item {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--dt-border-soft);
+  border-radius: 8px;
+  background: var(--dt-bg-panel);
+}
+
+.task-drawer__attachment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.task-drawer__attachment-actions a {
+  color: var(--dt-accent);
+  text-decoration: none;
+}
+
+.task-drawer__attachment-upload {
+  margin-top: 10px;
+}
+
+.task-drawer__attachment-upload button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--dt-border-soft);
+  border-radius: 8px;
+  background: var(--dt-bg-panel-strong);
+  color: var(--dt-text-main);
+  cursor: pointer;
+}
+
+.task-drawer__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 @media (min-width: 501px) {
   .workbench__topbar {
     grid-template-columns: auto minmax(108px, 1fr) minmax(104px, 0.72fr);

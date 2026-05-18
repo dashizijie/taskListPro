@@ -14,9 +14,14 @@ import {
 } from "../lib/database";
 import { createAssignmentDirectoryClient } from "../lib/assignmentDirectoryClient";
 import { createAssignmentDirectoryRepository } from "../lib/assignmentDirectoryRepository";
+import {
+  createTaskAttachment,
+  fetchTaskAttachments
+} from "../lib/attachmentClient";
 import { createSyncEngine } from "../lib/syncEngine";
 import { resolveDesktopTransport } from "../lib/syncTransport";
 import { useWorkbenchController } from "../state/useWorkbenchController";
+import type { TaskAttachment } from "@tasklist/core";
 import "../styles/tokens.css";
 import "../styles/workbench.css";
 
@@ -51,6 +56,7 @@ const assignmentDirectoryRepository = createAssignmentDirectoryRepository({
 });
 const getNow = () => new Date().toISOString();
 const syncWorkspace = (workspaceId: string) => syncEngine.syncWorkspace(workspaceId);
+const AUTO_SYNC_INTERVAL_MS = isTestEnvironment ? undefined : 30_000;
 
 function getDesktopSyncTransportMode(): "cloud" | "lan" {
   return import.meta.env.VITE_DESKTOP_SYNC_TRANSPORT === "lan" ? "lan" : "cloud";
@@ -70,7 +76,10 @@ export function AppShell() {
     database,
     syncWorkspace,
     assignmentDirectoryRepository,
-    now: getNow
+    now: getNow,
+    ...(AUTO_SYNC_INTERVAL_MS === undefined
+      ? {}
+      : { autoSyncIntervalMs: AUTO_SYNC_INTERVAL_MS })
   });
   const quickEntryRef = useRef<HTMLInputElement | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
@@ -79,6 +88,10 @@ export function AppShell() {
   const [versionFilter, setVersionFilter] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [selectedTaskAttachments, setSelectedTaskAttachments] = useState<TaskAttachment[]>([]);
+  const [attachmentState, setAttachmentState] =
+    useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [attachmentMessage, setAttachmentMessage] = useState<string | null>(null);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -138,6 +151,82 @@ export function AppShell() {
     }
   }, [selectedTaskId, state.tasks]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadAttachments() {
+      if (!drawerOpen || !selectedTask) {
+        setSelectedTaskAttachments([]);
+        setAttachmentState("idle");
+        setAttachmentMessage(null);
+        return;
+      }
+
+      setAttachmentState("loading");
+      setAttachmentMessage(null);
+
+      try {
+        const attachments = await fetchTaskAttachments(
+          selectedTask.workspaceId,
+          selectedTask.id
+        );
+
+        if (cancelled) {
+          return;
+        }
+
+        setSelectedTaskAttachments(attachments);
+        setAttachmentState("ready");
+      } catch {
+        if (cancelled) {
+          return;
+        }
+
+        setSelectedTaskAttachments([]);
+        setAttachmentState("error");
+        setAttachmentMessage("附件列表暂不可用");
+      }
+    }
+
+    void loadAttachments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [drawerOpen, selectedTask]);
+
+  async function handleAttachFile(file: File) {
+    if (!selectedTask) {
+      return;
+    }
+
+    setAttachmentState("loading");
+    setAttachmentMessage(null);
+
+    try {
+      const attachment = await createTaskAttachment(
+        selectedTask.workspaceId,
+        selectedTask.id,
+        file
+      );
+      const nextAttachments = [
+        ...selectedTaskAttachments.filter((item) => item.id !== attachment.id),
+        attachment
+      ];
+
+      setSelectedTaskAttachments(nextAttachments);
+      setAttachmentState("ready");
+      setAttachmentMessage("附件已同步");
+      await controller.actions.updateTaskAttachmentCount(
+        selectedTask.id,
+        nextAttachments.filter((item) => item.deletedAt === null).length
+      );
+    } catch {
+      setAttachmentState("error");
+      setAttachmentMessage("附件上传失败，请重试");
+    }
+  }
+
   return (
     <div className="workbench">
       <header aria-label="任务工作台" className="workbench__topbar">
@@ -190,7 +279,13 @@ export function AppShell() {
           }}
         />
         <TaskDetailDrawer
+          attachmentMessage={attachmentMessage}
+          attachments={selectedTaskAttachments}
+          attachmentState={attachmentState}
           isOpen={drawerOpen}
+          onAttachFile={(file) => {
+            void handleAttachFile(file);
+          }}
           task={selectedTask}
           onClose={() => setDrawerOpen(false)}
         />

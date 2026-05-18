@@ -1,5 +1,6 @@
 import type {
   AssignmentTarget,
+  TaskAttachment,
   TaskPriority,
   TaskRecord,
   TaskStatus,
@@ -7,9 +8,14 @@ import type {
   WorkspaceVersion,
   WorkspaceRole
 } from "@tasklist/core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchWorkspaceSnapshot, pushTaskDelete, pushTaskUpsert } from "../lib/cloudApi";
+import {
+  createTaskAttachment as createCloudTaskAttachment,
+  deleteTaskAttachment as deleteCloudTaskAttachment,
+  fetchTaskAttachments
+} from "../lib/attachmentClient";
 import { fetchAssignmentTargets } from "../lib/assignmentDirectoryClient";
 import { fetchWorkspaceRole } from "../lib/workspaceRoleClient";
 import {
@@ -48,6 +54,7 @@ export interface VersionOption {
 
 export type SyncStatus = "syncing" | "synced" | "error";
 export type AssignmentState = "loading" | "ready" | "error";
+export type AttachmentState = "attachments-loading" | "attachments-ready" | "attachments-error";
 export type WorkspaceRoleState = "role-loading" | "role-ready" | "role-error";
 export type EditableTaskDetails = Partial<{
   attachmentCount: number;
@@ -60,6 +67,7 @@ export type EditableTaskDetails = Partial<{
 
 const DEFAULT_WORKSPACE_ID = import.meta.env.VITE_WEB_WORKSPACE_ID ?? "ws-web";
 const DEFAULT_ASSIGNEE_ID = import.meta.env.VITE_WEB_ASSIGNEE_ID ?? "user-1";
+const SNAPSHOT_REFRESH_INTERVAL_MS = 15_000;
 
 function sortTasks(tasks: TaskRecord[]): TaskRecord[] {
   return [...tasks].sort((left, right) => {
@@ -202,6 +210,10 @@ export function useWebWorkbenchController() {
   );
   const [assignmentTargets, setAssignmentTargets] = useState<AssignmentTarget[]>([]);
   const [assignmentState, setAssignmentState] = useState<AssignmentState>("loading");
+  const [selectedTaskAttachments, setSelectedTaskAttachments] = useState<TaskAttachment[]>([]);
+  const [attachmentState, setAttachmentState] =
+    useState<AttachmentState>("attachments-loading");
+  const [attachmentMessage, setAttachmentMessage] = useState<string | null>(null);
   const [currentWorkspaceRole, setCurrentWorkspaceRole] = useState<WorkspaceRole | null>(null);
   const [workspaceRoleState, setWorkspaceRoleState] =
     useState<WorkspaceRoleState>("role-loading");
@@ -226,6 +238,7 @@ export function useWebWorkbenchController() {
     "preserve-hidden"
   );
   const taskMutationLockRef = useRef<string | null>(null);
+  const snapshotRequestRef = useRef(0);
   const currentAssignmentTarget = useMemo(
     () => assignmentTargets.find((target) => target.isCurrent) ?? null,
     [assignmentTargets]
@@ -270,6 +283,70 @@ export function useWebWorkbenchController() {
     }
   }
 
+  const refreshWorkspaceSnapshot = useCallback(
+    async (options?: {
+      clearTasksOnError?: boolean;
+      mode?: "initial" | "background";
+    }) => {
+      const mode = options?.mode ?? "background";
+
+      if (mode === "background" && taskMutationLockRef.current !== null) {
+        return false;
+      }
+
+      const requestId = snapshotRequestRef.current + 1;
+      snapshotRequestRef.current = requestId;
+
+      if (mode === "initial") {
+        setSyncStatus("syncing");
+        setSyncMessage("正在加载工作区快照");
+      }
+
+      try {
+        const snapshot = await fetchWorkspaceSnapshot(undefined, currentWorkspaceId);
+
+        if (
+          requestId !== snapshotRequestRef.current ||
+          (mode === "background" && taskMutationLockRef.current !== null)
+        ) {
+          return false;
+        }
+
+        const sortedTasks = sortTasks(snapshot.tasks);
+
+        setTasks(sortedTasks);
+
+        if (mode === "initial") {
+          setSelectedTaskId(sortedTasks[0]?.id ?? null);
+        }
+
+        setSyncStatus("synced");
+        setSyncMessage(
+          mode === "initial"
+            ? `快照 ${snapshot.cursor} 已加载`
+            : `快照 ${snapshot.cursor} 已刷新`
+        );
+        return true;
+      } catch {
+        if (requestId !== snapshotRequestRef.current) {
+          return false;
+        }
+
+        if (options?.clearTasksOnError) {
+          setTasks([]);
+          setSelectedTaskId(null);
+        }
+
+        setSyncStatus("error");
+        setSyncMessage(
+          mode === "initial" ? "工作区快照暂不可用" : "后台快照刷新失败"
+        );
+        return false;
+      }
+    },
+    [currentWorkspaceId]
+  );
+
   useEffect(() => {
     saveWorkbenchPrefs(currentWorkspaceId, {
       onlyMine,
@@ -280,35 +357,6 @@ export function useWebWorkbenchController() {
 
   useEffect(() => {
     let cancelled = false;
-
-    async function loadSnapshot() {
-      setSyncStatus("syncing");
-      setSyncMessage("正在加载工作区快照");
-
-      try {
-        const snapshot = await fetchWorkspaceSnapshot(undefined, currentWorkspaceId);
-
-        if (cancelled) {
-          return;
-        }
-
-        const sortedTasks = sortTasks(snapshot.tasks);
-
-        setTasks(sortedTasks);
-        setSelectedTaskId(sortedTasks[0]?.id ?? null);
-        setSyncStatus("synced");
-        setSyncMessage(`快照 ${snapshot.cursor} 已加载`);
-      } catch {
-        if (cancelled) {
-          return;
-        }
-
-        setTasks([]);
-        setSelectedTaskId(null);
-        setSyncStatus("error");
-        setSyncMessage("工作区快照暂不可用");
-      }
-    }
 
     async function loadAssignmentDirectoryOnBoot() {
       const loaded = await loadAssignmentDirectory({
@@ -381,7 +429,10 @@ export function useWebWorkbenchController() {
     }
 
     void Promise.all([
-      loadSnapshot(),
+      refreshWorkspaceSnapshot({
+        clearTasksOnError: true,
+        mode: "initial"
+      }),
       loadAssignmentDirectoryOnBoot(),
       loadWorkspaceRole(),
       loadWorkspaceAdminState()
@@ -390,7 +441,17 @@ export function useWebWorkbenchController() {
     return () => {
       cancelled = true;
     };
-  }, [currentWorkspaceId]);
+  }, [currentWorkspaceId, refreshWorkspaceSnapshot]);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      void refreshWorkspaceSnapshot({ mode: "background" });
+    }, SNAPSHOT_REFRESH_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [refreshWorkspaceSnapshot]);
 
   const browserFilteredTasks = useMemo(
     () =>
@@ -436,6 +497,51 @@ export function useWebWorkbenchController() {
     });
     selectionPolicyRef.current = "preserve-hidden";
   }, [filteredTasks, tasks]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSelectedTaskAttachments() {
+      if (!selectedTaskId) {
+        setSelectedTaskAttachments([]);
+        setAttachmentState("attachments-ready");
+        setAttachmentMessage(null);
+        return;
+      }
+
+      setAttachmentState("attachments-loading");
+      setAttachmentMessage(null);
+
+      try {
+        const nextAttachments = await fetchTaskAttachments(
+          undefined,
+          currentWorkspaceId,
+          selectedTaskId
+        );
+
+        if (cancelled) {
+          return;
+        }
+
+        setSelectedTaskAttachments(nextAttachments);
+        setAttachmentState("attachments-ready");
+      } catch {
+        if (cancelled) {
+          return;
+        }
+
+        setSelectedTaskAttachments([]);
+        setAttachmentState("attachments-error");
+        setAttachmentMessage("附件列表暂不可用");
+      }
+    }
+
+    void loadSelectedTaskAttachments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentWorkspaceId, selectedTaskId]);
 
   const quickFilters = useMemo(
     () => buildQuickFilters(browserFilteredTasks),
@@ -894,6 +1000,95 @@ export function useWebWorkbenchController() {
     }
   }
 
+  async function createTaskAttachment(taskId: string, file: File) {
+    if (taskMutationLockRef.current !== null) {
+      return false;
+    }
+
+    const currentTask = tasks.find((task) => task.id === taskId);
+
+    if (!currentTask) {
+      return false;
+    }
+
+    setAttachmentState("attachments-loading");
+    setAttachmentMessage(null);
+
+    try {
+      const attachment = await createCloudTaskAttachment(
+        undefined,
+        currentWorkspaceId,
+        taskId,
+        file
+      );
+      const updated = await updateTaskDetails(taskId, {
+        attachmentCount: currentTask.attachmentCount + 1
+      });
+
+      if (!updated) {
+        setAttachmentState("attachments-error");
+        setAttachmentMessage("附件计数同步失败，请重试");
+        return false;
+      }
+
+      setSelectedTaskAttachments((currentAttachments) => [
+        ...currentAttachments.filter((item) => item.id !== attachment.id),
+        attachment
+      ]);
+      setAttachmentState("attachments-ready");
+      setAttachmentMessage("附件已同步");
+      return true;
+    } catch {
+      setAttachmentState("attachments-error");
+      setAttachmentMessage("附件保存失败，请重试");
+      return false;
+    }
+  }
+
+  async function deleteTaskAttachment(taskId: string, attachmentId: string) {
+    if (taskMutationLockRef.current !== null) {
+      return false;
+    }
+
+    const currentTask = tasks.find((task) => task.id === taskId);
+
+    if (!currentTask) {
+      return false;
+    }
+
+    setAttachmentState("attachments-loading");
+    setAttachmentMessage(null);
+
+    try {
+      await deleteCloudTaskAttachment(
+        undefined,
+        currentWorkspaceId,
+        taskId,
+        attachmentId
+      );
+      const updated = await updateTaskDetails(taskId, {
+        attachmentCount: Math.max(0, currentTask.attachmentCount - 1)
+      });
+
+      if (!updated) {
+        setAttachmentState("attachments-error");
+        setAttachmentMessage("附件计数同步失败，请重试");
+        return false;
+      }
+
+      setSelectedTaskAttachments((currentAttachments) =>
+        currentAttachments.filter((attachment) => attachment.id !== attachmentId)
+      );
+      setAttachmentState("attachments-ready");
+      setAttachmentMessage("附件已移除");
+      return true;
+    } catch {
+      setAttachmentState("attachments-error");
+      setAttachmentMessage("附件删除失败，请重试");
+      return false;
+    }
+  }
+
   async function moveTaskToTop(taskId: string) {
     if (taskMutationLockRef.current !== null) {
       return false;
@@ -1037,6 +1232,9 @@ export function useWebWorkbenchController() {
     tasks: filteredTasks,
     assignmentTargets,
     assignmentState,
+    attachmentState,
+    attachmentMessage,
+    selectedTaskAttachments,
     assignmentMessage,
     taskDetailsMessage,
     assignmentPendingTaskId,
@@ -1068,6 +1266,8 @@ export function useWebWorkbenchController() {
     assignTask,
     clearTaskAssignee,
     updateTaskDetails,
+    createTaskAttachment,
+    deleteTaskAttachment,
     moveTaskToTop,
     deleteTask,
     createTask,

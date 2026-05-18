@@ -1,11 +1,12 @@
 import type {
   AssignmentTarget,
+  TaskAttachment,
   TaskPriority,
   TaskRecord,
   TaskStatus
 } from "@tasklist/core";
 import { TASK_PRIORITIES, TASK_STATUSES, formatAssigneeName } from "@tasklist/core";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { TaskAttachmentSection } from "./TaskAttachmentSection";
 
@@ -20,6 +21,9 @@ interface TaskDetailPanelProps {
   task: TaskRecord | null;
   assignmentTargets: AssignmentTarget[];
   assignmentState: "loading" | "ready" | "error";
+  attachmentState?: "attachments-loading" | "attachments-ready" | "attachments-error";
+  attachmentMessage?: string | null;
+  selectedTaskAttachments?: TaskAttachment[];
   assignmentMessage: string | null;
   taskDetailsMessage: string | null;
   assignmentDisabled: boolean;
@@ -30,6 +34,8 @@ interface TaskDetailPanelProps {
   onClearTaskAssignee: (taskId: string) => void;
   onRetryAssignmentDirectory: () => void;
   onUpdateTaskDetails: (taskId: string, details: TaskDetailUpdate) => void;
+  onCreateTaskAttachment?: (taskId: string, file: File) => void;
+  onDeleteTaskAttachment?: (taskId: string, attachmentId: string) => void;
   onMoveTaskToTop: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
 }
@@ -61,6 +67,9 @@ export function TaskDetailPanel({
   task,
   assignmentTargets,
   assignmentState,
+  attachmentState = "attachments-ready",
+  attachmentMessage = null,
+  selectedTaskAttachments = [],
   assignmentMessage,
   taskDetailsMessage,
   assignmentDisabled,
@@ -71,22 +80,82 @@ export function TaskDetailPanel({
   onClearTaskAssignee,
   onRetryAssignmentDirectory,
   onUpdateTaskDetails,
+  onCreateTaskAttachment,
+  onDeleteTaskAttachment,
   onMoveTaskToTop,
   onDeleteTask
 }: TaskDetailPanelProps) {
   const [titleDraft, setTitleDraft] = useState(task?.title ?? "");
   const [priorityDraft, setPriorityDraft] = useState<TaskPriority>(task?.priority ?? "B");
   const [statusDraft, setStatusDraft] = useState<TaskStatus>(task?.status ?? "todo");
+  const [draftTaskId, setDraftTaskId] = useState(task?.id ?? null);
+  const [isDraftDirty, setIsDraftDirty] = useState(false);
+  const [hasRemoteDraftUpdate, setHasRemoteDraftUpdate] = useState(false);
+  const lastTaskSignatureRef = useRef(
+    task
+      ? `${task.title}\u0000${task.priority}\u0000${task.status}\u0000${task.updatedAt}`
+      : null
+  );
   const selectableTargets = assignmentTargets.filter((target) => !target.isCurrent);
   const showDirectoryError = assignmentState === "error";
   const showLoadingState = assignmentState === "loading";
   const hasVisibleDirectoryTargets = selectableTargets.length > 0;
+  const normalizedTitleDraft = titleDraft.trim();
+  const hasDetailChanges =
+    task !== null &&
+    (normalizedTitleDraft !== task.title ||
+      priorityDraft !== task.priority ||
+      statusDraft !== task.status);
 
-  useEffect(() => {
-    setTitleDraft(task?.title ?? "");
-    setPriorityDraft(task?.priority ?? "B");
-    setStatusDraft(task?.status ?? "todo");
-  }, [task?.id, task?.priority, task?.status, task?.title]);
+  useLayoutEffect(() => {
+    if (!task) {
+      setDraftTaskId(null);
+      setTitleDraft("");
+      setPriorityDraft("B");
+      setStatusDraft("todo");
+      setIsDraftDirty(false);
+      setHasRemoteDraftUpdate(false);
+      lastTaskSignatureRef.current = null;
+      return;
+    }
+
+    const taskSignature = `${task.title}\u0000${task.priority}\u0000${task.status}\u0000${task.updatedAt}`;
+
+    if (draftTaskId !== task.id) {
+      setDraftTaskId(task.id);
+      setTitleDraft(task.title);
+      setPriorityDraft(task.priority);
+      setStatusDraft(task.status);
+      setIsDraftDirty(false);
+      setHasRemoteDraftUpdate(false);
+      lastTaskSignatureRef.current = taskSignature;
+      return;
+    }
+
+    if (lastTaskSignatureRef.current === taskSignature) {
+      return;
+    }
+
+    lastTaskSignatureRef.current = taskSignature;
+
+    if (!isDraftDirty) {
+      setTitleDraft(task.title);
+      setPriorityDraft(task.priority);
+      setStatusDraft(task.status);
+      setHasRemoteDraftUpdate(false);
+      return;
+    }
+
+    setHasRemoteDraftUpdate(true);
+  }, [
+    draftTaskId,
+    isDraftDirty,
+    task?.id,
+    task?.priority,
+    task?.status,
+    task?.title,
+    task?.updatedAt
+  ]);
 
   if (!task) {
     return (
@@ -103,11 +172,6 @@ export function TaskDetailPanel({
     );
   }
 
-  const normalizedTitleDraft = titleDraft.trim();
-  const hasDetailChanges =
-    normalizedTitleDraft !== task.title ||
-    priorityDraft !== task.priority ||
-    statusDraft !== task.status;
   const isDetailSaveDisabled =
     taskDetailsDisabled || !hasDetailChanges || normalizedTitleDraft.length === 0;
 
@@ -201,11 +265,15 @@ export function TaskDetailPanel({
                 return;
               }
 
-              onUpdateTaskDetails(task.id, {
+              const nextDetails = {
                 title: normalizedTitleDraft,
                 priority: priorityDraft,
                 status: statusDraft
-              });
+              };
+
+              setIsDraftDirty(false);
+              setHasRemoteDraftUpdate(false);
+              onUpdateTaskDetails(task.id, nextDetails);
             }}
           >
             <div className="detail-panel__section-heading">
@@ -222,7 +290,10 @@ export function TaskDetailPanel({
                 type="text"
                 value={titleDraft}
                 disabled={taskDetailsDisabled}
-                onChange={(event) => setTitleDraft(event.target.value)}
+                onChange={(event) => {
+                  setTitleDraft(event.target.value);
+                  setIsDraftDirty(true);
+                }}
               />
             </label>
 
@@ -232,7 +303,10 @@ export function TaskDetailPanel({
                 <select
                   value={priorityDraft}
                   disabled={taskDetailsDisabled}
-                  onChange={(event) => setPriorityDraft(event.target.value as TaskPriority)}
+                  onChange={(event) => {
+                    setPriorityDraft(event.target.value as TaskPriority);
+                    setIsDraftDirty(true);
+                  }}
                 >
                   {TASK_PRIORITIES.map((priority) => (
                     <option key={priority} value={priority}>
@@ -247,7 +321,10 @@ export function TaskDetailPanel({
                 <select
                   value={statusDraft}
                   disabled={taskDetailsDisabled}
-                  onChange={(event) => setStatusDraft(event.target.value as TaskStatus)}
+                  onChange={(event) => {
+                    setStatusDraft(event.target.value as TaskStatus);
+                    setIsDraftDirty(true);
+                  }}
                 >
                   {TASK_STATUSES.map((status) => (
                     <option key={status} value={status}>
@@ -263,6 +340,11 @@ export function TaskDetailPanel({
             ) : null}
             {taskDetailsMessage ? (
               <p className="detail-panel__section-copy">{taskDetailsMessage}</p>
+            ) : null}
+            {hasRemoteDraftUpdate ? (
+              <p className="detail-panel__section-copy">
+                这条任务有远端更新，保存前请留意。
+              </p>
             ) : null}
 
             <button
@@ -370,11 +452,23 @@ export function TaskDetailPanel({
 
       <TaskAttachmentSection
         attachmentCount={task.attachmentCount}
-        onAttachFile={() =>
+        attachmentState={attachmentState}
+        attachmentMessage={attachmentMessage}
+        syncedAttachments={selectedTaskAttachments}
+        onAttachFile={(file) => {
+          if (onCreateTaskAttachment) {
+            onCreateTaskAttachment(task.id, file);
+            return true;
+          }
+
           onUpdateTaskDetails(task.id, {
             attachmentCount: task.attachmentCount + 1
-          })
-        }
+          });
+          return true;
+        }}
+        onDeleteAttachment={(attachmentId) => {
+          onDeleteTaskAttachment?.(task.id, attachmentId);
+        }}
       />
     </aside>
   );

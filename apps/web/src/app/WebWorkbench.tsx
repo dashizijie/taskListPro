@@ -234,6 +234,9 @@ export function WebWorkbench() {
           task={controller.selectedTask}
           assignmentTargets={controller.assignmentTargets}
           assignmentState={controller.assignmentState}
+          attachmentState={controller.attachmentState}
+          attachmentMessage={controller.attachmentMessage}
+          selectedTaskAttachments={controller.selectedTaskAttachments}
           assignmentMessage={controller.assignmentMessage}
           taskDetailsMessage={controller.taskDetailsMessage}
           assignmentDisabled={controller.isTaskMutating}
@@ -244,6 +247,8 @@ export function WebWorkbench() {
           onClearTaskAssignee={controller.clearTaskAssignee}
           onRetryAssignmentDirectory={controller.refreshAssignmentDirectory}
           onUpdateTaskDetails={controller.updateTaskDetails}
+          onCreateTaskAttachment={controller.createTaskAttachment}
+          onDeleteTaskAttachment={controller.deleteTaskAttachment}
           onMoveTaskToTop={controller.moveTaskToTop}
           onDeleteTask={controller.deleteTask}
         />

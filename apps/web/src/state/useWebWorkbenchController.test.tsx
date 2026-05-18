@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AssignmentTarget } from "@tasklist/core";
+import type { AssignmentTarget, TaskAttachment } from "@tasklist/core";
 import { useWebWorkbenchController } from "./useWebWorkbenchController";
 
 const {
@@ -17,7 +17,10 @@ const {
   renameWorkspaceMock,
   createWorkspaceVersionMock,
   renameWorkspaceVersionMock,
-  archiveWorkspaceVersionMock
+  archiveWorkspaceVersionMock,
+  createTaskAttachmentMock,
+  deleteTaskAttachmentMock,
+  fetchTaskAttachmentsMock
 } = vi.hoisted(() => ({
   fetchWorkspaceSnapshotMock: vi.fn(),
   pushTaskUpsertMock: vi.fn(),
@@ -30,7 +33,10 @@ const {
   renameWorkspaceMock: vi.fn(),
   createWorkspaceVersionMock: vi.fn(),
   renameWorkspaceVersionMock: vi.fn(),
-  archiveWorkspaceVersionMock: vi.fn()
+  archiveWorkspaceVersionMock: vi.fn(),
+  createTaskAttachmentMock: vi.fn(),
+  deleteTaskAttachmentMock: vi.fn(),
+  fetchTaskAttachmentsMock: vi.fn()
 }));
 
 vi.mock("../lib/cloudApi", () => ({
@@ -55,6 +61,12 @@ vi.mock("../lib/workspaceAdminClient", () => ({
   fetchWorkspaces: fetchWorkspacesMock,
   renameWorkspace: renameWorkspaceMock,
   renameWorkspaceVersion: renameWorkspaceVersionMock
+}));
+
+vi.mock("../lib/attachmentClient", () => ({
+  createTaskAttachment: createTaskAttachmentMock,
+  deleteTaskAttachment: deleteTaskAttachmentMock,
+  fetchTaskAttachments: fetchTaskAttachmentsMock
 }));
 
 function createSnapshotTask() {
@@ -107,6 +119,28 @@ function createWorkspaceSummary(overrides?: {
   };
 }
 
+function createAttachment(overrides?: Partial<TaskAttachment>): TaskAttachment {
+  return {
+    id: "attachment-1",
+    workspaceId: "ws-web",
+    taskId: "task-1",
+    name: "需求说明.md",
+    fileName: "需求说明.md",
+    mimeType: "text/markdown",
+    size: 42,
+    available: true,
+    sourceType: "cloud",
+    storageId: "cloud:ws-web:task-1:attachment-1",
+    previewUrl: "/preview",
+    downloadUrl: "/download",
+    checksum: null,
+    createdAt: "2026-05-18T08:00:00.000Z",
+    updatedAt: "2026-05-18T08:00:00.000Z",
+    deletedAt: null,
+    ...overrides
+  };
+}
+
 function ControllerHarness() {
   const controller = useWebWorkbenchController();
   const [lastRefreshResult, setLastRefreshResult] = useState("no-refresh-result");
@@ -128,6 +162,8 @@ function ControllerHarness() {
       <span>{controller.currentAssignmentTarget?.id ?? "no-current-target"}</span>
       <span>{controller.selectedTaskId ?? "no-selected-task"}</span>
       <span>{controller.selectedTask?.title ?? "no-selected-task-title"}</span>
+      <span>{controller.attachmentState}</span>
+      <span>{controller.attachmentMessage ?? "no-attachment-message"}</span>
       <span>{lastRefreshResult}</span>
       <span>{`task-order:${controller.tasks.map((task) => task.id).join(">")}`}</span>
       <button
@@ -172,12 +208,18 @@ function ControllerHarness() {
       </button>
       <button
         onClick={() =>
-          void controller.updateTaskDetails("task-1", {
-            attachmentCount: 1
-          })
+          void controller.createTaskAttachment(
+            "task-1",
+            new File(["hello"], "需求说明.md", { type: "text/markdown" })
+          )
         }
       >
         AddAttachment
+      </button>
+      <button
+        onClick={() => void controller.deleteTaskAttachment("task-1", "attachment-1")}
+      >
+        DeleteAttachment
       </button>
       <button onClick={() => void controller.deleteTask("task-1")}>DeleteTask1</button>
       <button onClick={() => void controller.deleteTask("task-2")}>DeleteTask2</button>
@@ -251,6 +293,9 @@ function ControllerHarness() {
       {controller.tasks.map((task) => (
         <span key={`${task.id}-attachments`}>{`${task.id}:attachments:${task.attachmentCount}`}</span>
       ))}
+      {controller.selectedTaskAttachments.map((attachment) => (
+        <span key={attachment.id}>{`attachment:${attachment.id}:${attachment.name}`}</span>
+      ))}
     </div>
   );
 }
@@ -270,6 +315,9 @@ describe("useWebWorkbenchController", () => {
     createWorkspaceVersionMock.mockReset();
     renameWorkspaceVersionMock.mockReset();
     archiveWorkspaceVersionMock.mockReset();
+    createTaskAttachmentMock.mockReset();
+    deleteTaskAttachmentMock.mockReset();
+    fetchTaskAttachmentsMock.mockReset();
 
     fetchWorkspaceSnapshotMock.mockResolvedValue({
       workspaceId: "ws-web",
@@ -283,6 +331,14 @@ describe("useWebWorkbenchController", () => {
     });
     fetchWorkspacesMock.mockResolvedValue([createWorkspaceSummary()]);
     fetchWorkspaceVersionsMock.mockResolvedValue([]);
+    fetchTaskAttachmentsMock.mockResolvedValue([createAttachment()]);
+    createTaskAttachmentMock.mockResolvedValue(createAttachment({ id: "attachment-2" }));
+    deleteTaskAttachmentMock.mockResolvedValue(
+      createAttachment({
+        available: false,
+        deletedAt: "2026-05-18T08:30:00.000Z"
+      })
+    );
     createWorkspaceMock.mockResolvedValue(
       createWorkspaceSummary({
         id: "ws-mobile",
@@ -304,6 +360,7 @@ describe("useWebWorkbenchController", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.resetModules();
   });
 
@@ -329,6 +386,103 @@ describe("useWebWorkbenchController", () => {
     expect(fetchWorkspaceRoleMock).toHaveBeenCalledWith(undefined, "ws-web");
     expect(screen.getByText("admin")).toBeInTheDocument();
     expect(screen.getByText("can-manage-workspace")).toBeInTheDocument();
+  });
+
+  it("refreshes the workspace snapshot in the background", async () => {
+    vi.useFakeTimers();
+
+    fetchWorkspaceSnapshotMock
+      .mockResolvedValueOnce({
+        workspaceId: "ws-web",
+        cursor: "cursor-1",
+        tasks: [createSnapshotTask()]
+      })
+      .mockResolvedValueOnce({
+        workspaceId: "ws-web",
+        cursor: "cursor-2",
+        tasks: [
+          {
+            ...createSnapshotTask(),
+            title: "后台刷新后的任务",
+            updatedAt: "2026-05-15T08:30:00.000Z"
+          },
+          {
+            ...createSnapshotTask(),
+            id: "task-2",
+            title: "后台新增任务",
+            sortIndex: 20,
+            updatedAt: "2026-05-15T08:20:00.000Z"
+          }
+        ]
+      });
+
+    render(<ControllerHarness />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("快照 cursor-1 已加载")).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+
+    expect(screen.getByText("快照 cursor-2 已刷新")).toBeInTheDocument();
+    expect(screen.getByText("task-1:后台刷新后的任务:B:todo:none:none:false:false")).toBeInTheDocument();
+    expect(screen.getByText("task-2:后台新增任务:B:todo:none:none:false:false")).toBeInTheDocument();
+    expect(fetchWorkspaceSnapshotMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips the background snapshot refresh while a task mutation is in flight", async () => {
+    vi.useFakeTimers();
+
+    let resolveUpsert!: (value: {
+      workspaceId: string;
+      accepted: string[];
+      cursor: string;
+    }) => void;
+    const pendingUpsert = new Promise<{
+      workspaceId: string;
+      accepted: string[];
+      cursor: string;
+    }>((resolve) => {
+      resolveUpsert = resolve;
+    });
+
+    pushTaskUpsertMock.mockReturnValueOnce(pendingUpsert);
+
+    render(<ControllerHarness />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("快照 cursor-1 已加载")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "UpdateTaskDetails" }));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("正在同步任务详情")).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+
+    expect(fetchWorkspaceSnapshotMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("task-1:已编辑的浏览器任务:S:doing:none:none:false:false")).toBeInTheDocument();
+
+    await act(async () => {
+      resolveUpsert({
+        workspaceId: "ws-web",
+        accepted: ["task-1"],
+        cursor: "cursor-2"
+      });
+      await pendingUpsert;
+    });
   });
 
   it("keeps management disabled when workspace role cannot be loaded", async () => {
@@ -808,10 +962,21 @@ describe("useWebWorkbenchController", () => {
     );
   });
 
-  it("optimistically increments attachment count and syncs the changed task", async () => {
+  it("loads attachments for the selected task", async () => {
     render(<ControllerHarness />);
 
-    await screen.findByText("ready");
+    await waitFor(() => {
+      expect(screen.getByText("attachment:attachment-1:需求说明.md")).toBeInTheDocument();
+    });
+
+    expect(fetchTaskAttachmentsMock).toHaveBeenCalledWith(undefined, "ws-web", "task-1");
+    expect(screen.getByText("attachments-ready")).toBeInTheDocument();
+  });
+
+  it("creates attachment metadata, increments attachment count, and syncs the changed task", async () => {
+    render(<ControllerHarness />);
+
+    await screen.findByText("attachments-ready");
 
     fireEvent.click(screen.getByRole("button", { name: "AddAttachment" }));
 
@@ -819,12 +984,70 @@ describe("useWebWorkbenchController", () => {
       expect(screen.getByText("task-1:attachments:1")).toBeInTheDocument();
     });
 
+    expect(createTaskAttachmentMock).toHaveBeenCalledWith(
+      undefined,
+      "ws-web",
+      "task-1",
+      expect.any(File)
+    );
+    expect(screen.getByText("attachment:attachment-2:需求说明.md")).toBeInTheDocument();
     expect(pushTaskUpsertMock).toHaveBeenCalledWith(
       undefined,
       "ws-web",
       expect.objectContaining({
         id: "task-1",
         attachmentCount: 1
+      })
+    );
+  });
+
+  it("keeps task count unchanged when attachment creation fails", async () => {
+    createTaskAttachmentMock.mockRejectedValueOnce(new Error("upload failed"));
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("attachments-ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "AddAttachment" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("附件保存失败，请重试")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("task-1:attachments:0")).toBeInTheDocument();
+    expect(pushTaskUpsertMock).not.toHaveBeenCalled();
+  });
+
+  it("deletes attachment metadata and decrements attachment count", async () => {
+    fetchWorkspaceSnapshotMock.mockResolvedValue({
+      workspaceId: "ws-web",
+      cursor: "cursor-attachment",
+      tasks: [{ ...createSnapshotTask(), attachmentCount: 1 }]
+    });
+
+    render(<ControllerHarness />);
+
+    await screen.findByText("attachment:attachment-1:需求说明.md");
+
+    fireEvent.click(screen.getByRole("button", { name: "DeleteAttachment" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("task-1:attachments:0")).toBeInTheDocument();
+    });
+
+    expect(deleteTaskAttachmentMock).toHaveBeenCalledWith(
+      undefined,
+      "ws-web",
+      "task-1",
+      "attachment-1"
+    );
+    expect(screen.queryByText("attachment:attachment-1:需求说明.md")).not.toBeInTheDocument();
+    expect(pushTaskUpsertMock).toHaveBeenCalledWith(
+      undefined,
+      "ws-web",
+      expect.objectContaining({
+        id: "task-1",
+        attachmentCount: 0
       })
     );
   });
